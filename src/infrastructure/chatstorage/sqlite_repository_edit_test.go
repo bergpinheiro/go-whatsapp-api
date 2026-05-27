@@ -26,7 +26,7 @@ type SQLiteRepositoryEditTestSuite struct {
 
 func (suite *SQLiteRepositoryEditTestSuite) SetupTest() {
 	suite.db = openTestDB(suite.T())
-	suite.repo = NewStorageRepository(suite.db).(*SQLiteRepository)
+	suite.repo = NewStorageRepository(suite.db, "sqlite").(*SQLiteRepository)
 	require.NoError(suite.T(), suite.repo.InitializeSchema())
 	suite.ctx = whatsapp.ContextWithDevice(context.Background(), whatsapp.NewDeviceInstance("device-1", nil, nil))
 }

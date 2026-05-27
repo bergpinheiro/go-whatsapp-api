@@ -25,7 +25,6 @@ import (
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/infrastructure/auth"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/infrastructure/chatstorage"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/infrastructure/whatsapp"
-	"github.com/aldinokemal/go-whatsapp-web-multidevice/pkg/sqlite"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/pkg/utils"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/usecase"
 	_ "github.com/lib/pq"
@@ -43,7 +42,8 @@ var (
 	whatsappCli *whatsmeow.Client
 
 	// Chat Storage
-	chatStorageDB   *sql.DB
+	chatStorageDB      *sql.DB
+	chatStorageDialect string
 	chatStorageRepo domainChatStorage.IChatStorageRepository
 
 	// Platform auth storage
@@ -392,27 +392,6 @@ func initFlags() {
 	)
 }
 
-func initChatStorage() (*sql.DB, error) {
-	connStr := sqlite.FormatChatStorageURI(config.ChatStorageURI, config.ChatStorageEnableWAL, config.ChatStorageEnableForeignKeys)
-
-	db, err := sql.Open(sqlite.DriverName, connStr)
-	if err != nil {
-		return nil, err
-	}
-
-	// Configure connection pool
-	db.SetMaxOpenConns(1)
-	db.SetMaxIdleConns(1)
-
-	// Test connection
-	if err := db.Ping(); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("failed to ping database: %w", err)
-	}
-
-	return db, nil
-}
-
 func initApp() {
 	if config.AppDebug {
 		config.WhatsappLogLevel = "DEBUG"
@@ -442,13 +421,12 @@ func initApp() {
 	}
 	authUsecase = usecase.NewAuthService(authRepo)
 
-	chatStorageDB, err = initChatStorage()
+	chatStorageDB, chatStorageDialect, err = initChatStorageDB()
 	if err != nil {
-		// Terminate the application if chat storage fails to initialize to avoid nil pointer panics later.
 		logrus.Fatalf("failed to initialize chat storage: %v", err)
 	}
 
-	chatStorageRepo = chatstorage.NewStorageRepository(chatStorageDB)
+	chatStorageRepo = chatstorage.NewStorageRepository(chatStorageDB, chatStorageDialect)
 	chatStorageRepo.InitializeSchema()
 
 	whatsappDB := whatsapp.InitWaDB(ctx, config.DBURI)

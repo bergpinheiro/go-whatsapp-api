@@ -17,14 +17,14 @@ import (
 	"go.mau.fi/whatsmeow/types/events"
 )
 
-// SQLiteRepository implements Repository using SQLite
+// SQLiteRepository implements Repository using SQL (SQLite or Postgres).
 type SQLiteRepository struct {
-	db *sql.DB
+	db *dialectDB
 }
 
-// NewSQLiteRepository creates a new SQLite repository
-func NewStorageRepository(db *sql.DB) domainChatStorage.IChatStorageRepository {
-	return &SQLiteRepository{db: db}
+// NewStorageRepository creates a chat storage repository for the given SQL driver dialect.
+func NewStorageRepository(db *sql.DB, dialect string) domainChatStorage.IChatStorageRepository {
+	return &SQLiteRepository{db: newDialectDB(db, dialect)}
 }
 
 // StoreChat creates or updates a chat
