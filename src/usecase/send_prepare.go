@@ -78,5 +78,8 @@ func shouldComposingBeforeSend(ctx context.Context, svc domainDevice.IDeviceSett
 }
 
 func (service serviceSend) prepareOutgoingSend(ctx context.Context, client *whatsmeow.Client, request domainSend.BaseRequest) error {
-	return service.maybeMarkChatReadBeforeSend(ctx, client, request)
+	if err := service.maybeMarkChatReadBeforeSend(ctx, client, request); err != nil {
+		return err
+	}
+	return service.maybeComposingBeforeSend(ctx, client, request)
 }

@@ -1386,6 +1386,11 @@ paths:
                   description: |
                     Mark the entire conversation as read before sending.
                     When omitted, uses the device setting `mark_chat_read_on_reply`.
+                composing_before_send:
+                  type: boolean
+                  description: |
+                    Send typing indicator before the message.
+                    When omitted, uses the device setting `composing_before_send`.
       responses:
         '200':
           description: OK
