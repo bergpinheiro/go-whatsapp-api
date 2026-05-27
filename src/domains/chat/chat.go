@@ -104,3 +104,16 @@ type ArchiveChatResponse struct {
 	ChatJID  string `json:"chat_jid"`
 	Archived bool   `json:"archived"`
 }
+
+type MarkChatAsReadRequest struct {
+	ChatJID       string  `json:"chat_jid" uri:"chat_jid"`
+	Phone         string  `json:"phone" form:"phone"`
+	LastMessageID *string `json:"last_message_id,omitempty" form:"last_message_id"`
+}
+
+type MarkChatAsReadResponse struct {
+	Status       string `json:"status"`
+	Message      string `json:"message"`
+	ChatJID      string `json:"chat_jid"`
+	MarkedCount  int    `json:"marked_count"`
+}

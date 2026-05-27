@@ -19,6 +19,7 @@ import (
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/config"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/domains/app"
 	domainChatStorage "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/chatstorage"
+	domainDevice "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/device"
 	domainSend "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/send"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/infrastructure/whatsapp"
 	pkgError "github.com/aldinokemal/go-whatsapp-web-multidevice/pkg/error"
@@ -41,12 +42,14 @@ var webpCanvasSizeRegex = regexp.MustCompile(`Canvas size:\s*(\d+)\s*x\s*(\d+)`)
 type serviceSend struct {
 	appService      app.IAppUsecase
 	chatStorageRepo domainChatStorage.IChatStorageRepository
+	deviceSettings  domainDevice.IDeviceSettingsUsecase
 }
 
-func NewSendService(appService app.IAppUsecase, chatStorageRepo domainChatStorage.IChatStorageRepository) domainSend.ISendUsecase {
+func NewSendService(appService app.IAppUsecase, chatStorageRepo domainChatStorage.IChatStorageRepository, deviceSettings domainDevice.IDeviceSettingsUsecase) domainSend.ISendUsecase {
 	return &serviceSend{
 		appService:      appService,
 		chatStorageRepo: chatStorageRepo,
+		deviceSettings:  deviceSettings,
 	}
 }
 
@@ -107,6 +110,10 @@ func (service serviceSend) SendText(ctx context.Context, request domainSend.Mess
 
 	dataWaRecipient, err := utils.ValidateJidWithLogin(client, request.BaseRequest.Phone)
 	if err != nil {
+		return response, err
+	}
+
+	if err = service.prepareOutgoingSend(ctx, client, request.BaseRequest); err != nil {
 		return response, err
 	}
 
@@ -217,6 +224,10 @@ func (service serviceSend) SendImage(ctx context.Context, request domainSend.Ima
 
 	dataWaRecipient, err := utils.ValidateJidWithLogin(client, request.Phone)
 	if err != nil {
+		return response, err
+	}
+
+	if err = service.prepareOutgoingSend(ctx, client, request.BaseRequest); err != nil {
 		return response, err
 	}
 
@@ -385,6 +396,10 @@ func (service serviceSend) SendFile(ctx context.Context, request domainSend.File
 
 	dataWaRecipient, err := utils.ValidateJidWithLogin(client, request.BaseRequest.Phone)
 	if err != nil {
+		return response, err
+	}
+
+	if err = service.prepareOutgoingSend(ctx, client, request.BaseRequest); err != nil {
 		return response, err
 	}
 
@@ -750,6 +765,10 @@ func (service serviceSend) SendVideo(ctx context.Context, request domainSend.Vid
 		return response, err
 	}
 
+	if err = service.prepareOutgoingSend(ctx, client, request.BaseRequest); err != nil {
+		return response, err
+	}
+
 	var (
 		videoPath      string
 		videoThumbnail string
@@ -932,6 +951,10 @@ func (service serviceSend) SendContact(ctx context.Context, request domainSend.C
 		return response, err
 	}
 
+	if err = service.prepareOutgoingSend(ctx, client, request.BaseRequest); err != nil {
+		return response, err
+	}
+
 	contactName := strings.TrimSpace(request.ContactName)
 	contactPhone := utils.CleanPhoneForWhatsApp(request.ContactPhone)
 	msgVCard := fmt.Sprintf("BEGIN:VCARD\nVERSION:3.0\nN:;%v;;;\nFN:%v\nTEL;type=CELL;waid=%v:+%v\nEND:VCARD",
@@ -983,6 +1006,10 @@ func (service serviceSend) SendLink(ctx context.Context, request domainSend.Link
 
 	dataWaRecipient, err := utils.ValidateJidWithLogin(client, request.BaseRequest.Phone)
 	if err != nil {
+		return response, err
+	}
+
+	if err = service.prepareOutgoingSend(ctx, client, request.BaseRequest); err != nil {
 		return response, err
 	}
 
@@ -1072,6 +1099,10 @@ func (service serviceSend) SendLocation(ctx context.Context, request domainSend.
 		return response, err
 	}
 
+	if err = service.prepareOutgoingSend(ctx, client, request.BaseRequest); err != nil {
+		return response, err
+	}
+
 	// Compose WhatsApp Proto
 	msg := &waE2E.Message{
 		LocationMessage: &waE2E.LocationMessage{
@@ -1121,6 +1152,10 @@ func (service serviceSend) SendAudio(ctx context.Context, request domainSend.Aud
 
 	dataWaRecipient, err := utils.ValidateJidWithLogin(client, request.BaseRequest.Phone)
 	if err != nil {
+		return response, err
+	}
+
+	if err = service.prepareOutgoingSend(ctx, client, request.BaseRequest); err != nil {
 		return response, err
 	}
 
@@ -1330,6 +1365,10 @@ func (service serviceSend) SendPoll(ctx context.Context, request domainSend.Poll
 		return response, err
 	}
 
+	if err = service.prepareOutgoingSend(ctx, client, request.BaseRequest); err != nil {
+		return response, err
+	}
+
 	content := "📊 " + request.Question
 
 	msg := client.BuildPollCreation(request.Question, request.Options, request.MaxAnswer)
@@ -1475,6 +1514,10 @@ func (service serviceSend) SendSticker(ctx context.Context, request domainSend.S
 
 	dataWaRecipient, err := utils.ValidateJidWithLogin(client, request.Phone)
 	if err != nil {
+		return response, err
+	}
+
+	if err = service.prepareOutgoingSend(ctx, client, request.BaseRequest); err != nil {
 		return response, err
 	}
 

@@ -20,6 +20,7 @@ func InitRestChat(app fiber.Router, service domainChat.IChatUsecase) Chat {
 	app.Post("/chat/:chat_jid/pin", rest.PinChat)
 	app.Post("/chat/:chat_jid/disappearing", rest.SetDisappearingTimer)
 	app.Post("/chat/:chat_jid/archive", rest.ArchiveChat)
+	app.Post("/chat/:chat_jid/read", rest.MarkChatAsRead)
 
 	return rest
 }
@@ -156,6 +157,25 @@ func (controller *Chat) ArchiveChat(c *fiber.Ctx) error {
 	}
 
 	response, err := controller.Service.ArchiveChat(whatsapp.ContextWithDevice(c.UserContext(), getDeviceFromCtx(c)), request)
+	utils.PanicIfNeeded(err)
+
+	return c.JSON(utils.ResponseData{
+		Status:  200,
+		Code:    "SUCCESS",
+		Message: response.Message,
+		Results: response,
+	})
+}
+
+func (controller *Chat) MarkChatAsRead(c *fiber.Ctx) error {
+	var request domainChat.MarkChatAsReadRequest
+	request.ChatJID = c.Params("chat_jid")
+	if err := c.BodyParser(&request); err != nil {
+		request.Phone = ""
+	}
+	utils.SanitizePhone(&request.Phone)
+
+	response, err := controller.Service.MarkChatAsRead(whatsapp.ContextWithDevice(c.UserContext(), getDeviceFromCtx(c)), request)
 	utils.PanicIfNeeded(err)
 
 	return c.JSON(utils.ResponseData{

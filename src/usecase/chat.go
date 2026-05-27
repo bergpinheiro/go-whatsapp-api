@@ -384,3 +384,37 @@ func (service serviceChat) ArchiveChat(ctx context.Context, request domainChat.A
 
 	return response, nil
 }
+
+func (service serviceChat) MarkChatAsRead(ctx context.Context, request domainChat.MarkChatAsReadRequest) (response domainChat.MarkChatAsReadResponse, err error) {
+	client := whatsapp.ClientFromContext(ctx)
+	if client == nil {
+		return response, pkgError.ErrWaCLI
+	}
+
+	chatJID, err := resolveChatJID(client, request.ChatJID, request.Phone)
+	if err != nil {
+		return response, err
+	}
+	utils.SanitizePhone(&request.Phone)
+
+	markedCount, err := MarkChatAsRead(ctx, service.chatStorageRepo, client, chatJID, request.LastMessageID)
+	if err != nil {
+		return response, err
+	}
+
+	response.Status = "success"
+	response.ChatJID = chatJID.String()
+	response.MarkedCount = markedCount
+	if markedCount > 0 {
+		response.Message = fmt.Sprintf("Marked %d message(s) as read", markedCount)
+	} else {
+		response.Message = "Chat marked as read"
+	}
+
+	logrus.WithFields(logrus.Fields{
+		"chat_jid":     response.ChatJID,
+		"marked_count": markedCount,
+	}).Info("Chat marked as read")
+
+	return response, nil
+}

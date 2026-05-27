@@ -1381,6 +1381,11 @@ paths:
                   description: |
                     List of phone numbers to mention (ghost mentions - no @ required in message text).
                     Use special keyword "@everyone" to mention all group participants.
+                mark_chat_read:
+                  type: boolean
+                  description: |
+                    Mark the entire conversation as read before sending.
+                    When omitted, uses the device setting `mark_chat_read_on_reply`.
       responses:
         '200':
           description: OK
@@ -2795,7 +2800,65 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorInternalServer'
-  
+
+  /chat/{chat_jid}/read:
+    post:
+      operationId: markChatAsRead
+      tags:
+        - chat
+      summary: Mark entire chat as read
+      description: |
+        Marks all incoming messages in the conversation as read without passing individual message IDs.
+        Optionally limits the read receipt to messages up to `last_message_id`.
+        Sends WhatsApp read receipts grouped by sender and syncs mark-chat-as-read app state.
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdHeader'
+        - in: path
+          name: chat_jid
+          schema:
+            type: string
+          required: true
+          description: Chat JID
+          example: '6289685028129@s.whatsapp.net'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  description: Alternative to chat_jid path parameter
+                  example: '6289685028129'
+                last_message_id:
+                  type: string
+                  description: Mark messages up to and including this message ID
+      responses:
+        '200':
+          description: Chat marked as read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkChatAsReadResponse'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBadRequest'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInternalServer'
+
   /group/info:
     get:
       operationId: groupInfo
@@ -5248,6 +5311,28 @@ components:
             timer_seconds:
               type: integer
               example: 86400
+    MarkChatAsReadResponse:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        message:
+          type: string
+          example: Marked 3 message(s) as read
+        results:
+          type: object
+          properties:
+            status:
+              type: string
+              example: success
+            message:
+              type: string
+            chat_jid:
+              type: string
+            marked_count:
+              type: integer
+              example: 3
     ArchiveChatResponse:
       type: object
       properties:
