@@ -46,6 +46,9 @@ func isPublicPath(path string) bool {
 	if path == "/health" {
 		return true
 	}
+	if strings.HasPrefix(path, "/media/s/") {
+		return true
+	}
 
 	base := strings.TrimRight(config.AppBasePath, "/")
 	if base != "" {
@@ -58,6 +61,9 @@ func isPublicPath(path string) bool {
 			return true
 		}
 		if path == base+"/chatwoot/webhook" || strings.HasPrefix(path, base+"/chatwoot/webhook/") {
+			return true
+		}
+		if strings.HasPrefix(path, base+"/media/s/") {
 			return true
 		}
 		return false

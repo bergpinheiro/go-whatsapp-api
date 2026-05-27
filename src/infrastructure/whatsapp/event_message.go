@@ -264,7 +264,10 @@ func buildOptionalFields(ctx context.Context, client *whatsmeow.Client, evt *eve
 func buildMediaFields(ctx context.Context, client *whatsmeow.Client, evt *events.Message, msg *waE2E.Message, payload map[string]any) error {
 	settings := resolveRuntimeDeviceSettings(ctx, deviceIDFromContext(ctx))
 	autoDownload := media.ShouldAutoDownload(settings.MediaAutoDownload)
-	deviceID := deviceIDFromContext(ctx)
+	deviceID := storageDeviceIDFromClient(client)
+	if deviceID == "" {
+		deviceID = deviceIDFromContext(ctx)
+	}
 
 	if audioMedia := msg.GetAudioMessage(); audioMedia != nil {
 		if autoDownload {
@@ -273,7 +276,7 @@ func buildMediaFields(ctx context.Context, client *whatsmeow.Client, evt *events
 				logrus.Errorf("Failed to download audio: %v", err)
 				return pkgError.WebhookError(fmt.Sprintf("Failed to download audio: %v", err))
 			}
-			payload["audio"] = extracted.MediaPath
+			payload["audio"] = buildWebhookMediaPayload(extracted)
 		} else {
 			payload["audio"] = map[string]any{
 				"url": audioMedia.GetURL(),
@@ -288,7 +291,7 @@ func buildMediaFields(ctx context.Context, client *whatsmeow.Client, evt *events
 				logrus.Errorf("Failed to download document: %v", err)
 				return pkgError.WebhookError(fmt.Sprintf("Failed to download document: %v", err))
 			}
-			payload["document"] = buildAutoDownloadPayload(extracted)
+			payload["document"] = buildWebhookMediaPayload(extracted)
 		} else {
 			payload["document"] = map[string]any{
 				"url":      documentMedia.GetURL(),
@@ -304,7 +307,7 @@ func buildMediaFields(ctx context.Context, client *whatsmeow.Client, evt *events
 				logrus.Errorf("Failed to download image: %v", err)
 				return pkgError.WebhookError(fmt.Sprintf("Failed to download image: %v", err))
 			}
-			payload["image"] = buildAutoDownloadPayload(extracted)
+			payload["image"] = buildWebhookMediaPayload(extracted)
 		} else {
 			payload["image"] = map[string]any{
 				"url":     imageMedia.GetURL(),
@@ -320,7 +323,7 @@ func buildMediaFields(ctx context.Context, client *whatsmeow.Client, evt *events
 				logrus.Errorf("Failed to download sticker: %v", err)
 				return pkgError.WebhookError(fmt.Sprintf("Failed to download sticker: %v", err))
 			}
-			payload["sticker"] = extracted.MediaPath
+			payload["sticker"] = buildWebhookMediaPayload(extracted)
 		} else {
 			payload["sticker"] = map[string]any{
 				"url": stickerMedia.GetURL(),
@@ -335,7 +338,7 @@ func buildMediaFields(ctx context.Context, client *whatsmeow.Client, evt *events
 				logrus.Errorf("Failed to download video: %v", err)
 				return pkgError.WebhookError(fmt.Sprintf("Failed to download video: %v", err))
 			}
-			payload["video"] = buildAutoDownloadPayload(extracted)
+			payload["video"] = buildWebhookMediaPayload(extracted)
 		} else {
 			payload["video"] = map[string]any{
 				"url":     videoMedia.GetURL(),
@@ -351,7 +354,7 @@ func buildMediaFields(ctx context.Context, client *whatsmeow.Client, evt *events
 				logrus.Errorf("Failed to download video note: %v", err)
 				return pkgError.WebhookError(fmt.Sprintf("Failed to download video note: %v", err))
 			}
-			payload["video_note"] = buildAutoDownloadPayload(extracted)
+			payload["video_note"] = buildWebhookMediaPayload(extracted)
 		} else {
 			payload["video_note"] = map[string]any{
 				"url":     ptvMedia.GetURL(),
@@ -363,16 +366,13 @@ func buildMediaFields(ctx context.Context, client *whatsmeow.Client, evt *events
 	return nil
 }
 
-// buildAutoDownloadPayload builds the media payload for auto-downloaded media.
-// Returns just the path string if no caption (backward compatible), or a map with path+caption.
-func buildAutoDownloadPayload(extracted utils.ExtractedMedia) any {
-	if extracted.Caption != "" {
-		return map[string]any{
-			"path":    extracted.MediaPath,
-			"caption": extracted.Caption,
-		}
-	}
-	return extracted.MediaPath
+// buildWebhookMediaPayload builds webhook media metadata with a presigned download URL.
+func buildWebhookMediaPayload(extracted utils.ExtractedMedia) map[string]any {
+	return media.BuildWebhookMediaPayload(media.ExtractedMediaView{
+		MediaPath: extracted.MediaPath,
+		MimeType:  extracted.MimeType,
+		Caption:   extracted.Caption,
+	})
 }
 
 func buildOtherMessageTypes(msg *waE2E.Message, payload map[string]any) {

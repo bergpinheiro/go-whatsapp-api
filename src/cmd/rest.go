@@ -70,8 +70,12 @@ func restServer(_ *cobra.Command, _ []string) {
 		AllowHeaders: "Origin, Content-Type, Accept, X-API-Key, X-Device-Id",
 	}))
 
-	// Device manager - needed for chatwoot webhook and health check
 	dm := whatsapp.GetDeviceManager()
+
+	rest.InitRestMedia(app)
+	if config.AppBasePath != "" {
+		rest.InitRestMedia(app.Group(config.AppBasePath))
+	}
 
 	// Health check endpoint (public, no auth)
 	app.Get("/health", func(c *fiber.Ctx) error {
