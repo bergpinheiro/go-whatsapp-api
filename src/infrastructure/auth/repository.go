@@ -61,6 +61,11 @@ func (r *Repository) InitializeSchema() error {
 			FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_device_bindings_account ON device_bindings(account_id)`,
+		`CREATE TABLE IF NOT EXISTS device_settings (
+			device_id TEXT PRIMARY KEY,
+			settings_json TEXT NOT NULL DEFAULT '{}',
+			updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+		)`,
 	}
 
 	for _, query := range queries {

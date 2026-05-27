@@ -30,6 +30,10 @@ type IAuthRepository interface {
 	RevokeAPIKeysByDevice(ctx context.Context, deviceID string) error
 	TouchAPIKeyLastUsed(ctx context.Context, keyID string) error
 	UpsertGlobalKeyFromEnv(ctx context.Context, prefix, keyHash, name string) error
+
+	GetSettingsRaw(ctx context.Context, deviceID string) (rawJSON []byte, exists bool, err error)
+	UpsertSettingsRaw(ctx context.Context, deviceID string, rawJSON []byte) error
+	DeleteSettings(ctx context.Context, deviceID string) error
 }
 
 type IAuthUsecase interface {

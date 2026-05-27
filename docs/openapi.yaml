@@ -367,6 +367,144 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorNotFound'
 
+  /me/devices/{device_id}/settings:
+    get:
+      operationId: getMyDeviceSettings
+      tags:
+        - device
+      summary: Get device settings
+      description: |
+        Returns effective settings for the device. Values not stored per device inherit
+        from instance environment defaults.
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdPath'
+      responses:
+        '200':
+          description: Device settings retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceSettingsResponse'
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorForbidden'
+    patch:
+      operationId: patchMyDeviceSettings
+      tags:
+        - device
+      summary: Update device settings
+      description: Partial update of device-scoped WhatsApp behavior, webhooks, presence, and integrations.
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchDeviceSettingsRequest'
+      responses:
+        '200':
+          description: Device settings updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceSettingsResponse'
+        '400':
+          description: Invalid settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBadRequest'
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorForbidden'
+
+  /admin/devices/{device_id}/settings:
+    get:
+      operationId: getAdminDeviceSettings
+      tags:
+        - admin
+      summary: Get device settings (admin)
+      description: Requires a global API key.
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdPath'
+      responses:
+        '200':
+          description: Device settings retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceSettingsResponse'
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorForbidden'
+    patch:
+      operationId: patchAdminDeviceSettings
+      tags:
+        - admin
+      summary: Update device settings (admin)
+      description: Requires a global API key.
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchDeviceSettingsRequest'
+      responses:
+        '200':
+          description: Device settings updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceSettingsResponse'
+        '400':
+          description: Invalid settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBadRequest'
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorForbidden'
+
   /me/keys/{key_id}:
     delete:
       operationId: revokeAccessibleKey
@@ -3818,6 +3956,144 @@ components:
               type: string
               description: Plaintext API key. Returned only once at creation time.
               example: gowa_acc_AbCdEfGhIjKlMnOpQrStUvWxYz1234567890
+    DeviceWebhookConfig:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          format: uri
+          example: https://example.com/webhook
+        secret:
+          type: string
+          description: HMAC secret for X-Hub-Signature-256. Empty inherits instance default.
+        events:
+          type: array
+          description: Event whitelist for this webhook. Empty means all events.
+          items:
+            type: string
+          example: [message, message.ack]
+        insecure_skip_verify:
+          type: boolean
+          default: false
+    DeviceChatwootConfig:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        url:
+          type: string
+        api_token:
+          type: string
+        account_id:
+          type: integer
+        inbox_id:
+          type: integer
+        import_messages:
+          type: boolean
+        days_limit_import_messages:
+          type: integer
+    DeviceSettings:
+      type: object
+      properties:
+        device_id:
+          type: string
+        auto_mark_read_on_receive:
+          type: boolean
+          description: Automatically mark incoming messages as read.
+        mark_chat_read_on_reply:
+          type: boolean
+          description: Mark the conversation as read before sending a reply.
+        composing_before_send:
+          type: boolean
+        composing_duration_sec:
+          type: integer
+          minimum: 0
+        presence_mode:
+          type: string
+          enum: [none, connect, activity, pulse]
+        presence_on_connect:
+          type: string
+          enum: [available, unavailable, none]
+        presence_activity_enabled:
+          type: boolean
+        presence_idle_seconds:
+          type: integer
+          minimum: 0
+        presence_pulse_enabled:
+          type: boolean
+        presence_pulse_interval_sec:
+          type: integer
+        presence_pulse_duration_sec:
+          type: integer
+        webhooks:
+          type: array
+          description: Multiple webhook targets, each with its own event filter.
+          items:
+            $ref: '#/components/schemas/DeviceWebhookConfig'
+        auto_reply:
+          type: string
+        auto_reject_call:
+          type: boolean
+        auto_download_media:
+          type: boolean
+        account_validation:
+          type: boolean
+        chatwoot:
+          $ref: '#/components/schemas/DeviceChatwootConfig'
+    PatchDeviceSettingsRequest:
+      type: object
+      description: Partial update; omitted fields are left unchanged.
+      properties:
+        auto_mark_read_on_receive:
+          type: boolean
+        mark_chat_read_on_reply:
+          type: boolean
+        composing_before_send:
+          type: boolean
+        composing_duration_sec:
+          type: integer
+        presence_mode:
+          type: string
+          enum: [none, connect, activity, pulse]
+        presence_on_connect:
+          type: string
+          enum: [available, unavailable, none]
+        presence_activity_enabled:
+          type: boolean
+        presence_idle_seconds:
+          type: integer
+        presence_pulse_enabled:
+          type: boolean
+        presence_pulse_interval_sec:
+          type: integer
+        presence_pulse_duration_sec:
+          type: integer
+        webhooks:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeviceWebhookConfig'
+        auto_reply:
+          type: string
+        auto_reject_call:
+          type: boolean
+        auto_download_media:
+          type: boolean
+        account_validation:
+          type: boolean
+        chatwoot:
+          $ref: '#/components/schemas/DeviceChatwootConfig'
+    DeviceSettingsResponse:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        message:
+          type: string
+        results:
+          $ref: '#/components/schemas/DeviceSettings'
     ErrorForbidden:
       type: object
       properties:

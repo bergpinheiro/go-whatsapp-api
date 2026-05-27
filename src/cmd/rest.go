@@ -113,6 +113,7 @@ func restServer(_ *cobra.Command, _ []string) {
 
 	rest.InitRestAdmin(apiGroup, authUsecase)
 	rest.InitRestMe(apiGroup, authUsecase)
+	rest.InitRestDeviceSettings(apiGroup, deviceSettingsUsecase)
 
 	// Device management routes (no device_id required)
 	rest.InitRestDevice(apiGroup, deviceUsecase)

@@ -60,6 +60,7 @@ var (
 	groupUsecase      domainGroup.IGroupUsecase
 	newsletterUsecase domainNewsletter.INewsletterUsecase
 	deviceUsecase     domainDevice.IDeviceUsecase
+	deviceSettingsUsecase domainDevice.IDeviceSettingsUsecase
 )
 
 // rootCmd represents the base command when called without any subcommands
@@ -462,6 +463,7 @@ func initApp() {
 	groupUsecase = usecase.NewGroupService()
 	newsletterUsecase = usecase.NewNewsletterService()
 	deviceUsecase = usecase.NewDeviceService(dm, authUsecase)
+	deviceSettingsUsecase = usecase.NewDeviceSettingsService(authRepo, authUsecase)
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.
