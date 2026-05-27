@@ -1,38 +1,39 @@
 # USECASE
 
-Generated: 2026-05-24
+Generated: 2026-05-27
 
 ## OVERVIEW
 
-Usecases orchestrate validation, device/client lookup, WhatsApp operations, storage, and response mapping.
+Usecases orchestrate validation, auth/device lookup, WhatsApp operations, storage, and response mapping.
 
 ## WHERE TO LOOK
 
 | Task | Location | Notes |
 |------|----------|-------|
-| Send message/media | `send.go` | Largest file; handles text, media, links, contacts, polls, presence, and stored sent messages. |
-| Chat listing/history | `chat.go` | Device ID comes from context and must reach chat/message filters. |
-| Group operations | `group.go` | Handles participant JID conversion, names, invite links, and group settings. |
-| Account/user operations | `user.go` | Uses current device client and chat storage. |
-| Device operations | `device.go` | Delegates to `whatsapp.DeviceManager`. |
+| Auth / API keys | `auth.go` | Global key required for admin; session keys scoped to device. |
+| Device settings | `device_settings.go` | `ResolveSettings`, merge env defaults, validate patches. |
+| Chat retention admin | `chat_retention.go` | `PurgeChatStorage`; global key only. |
+| Send message/media | `send.go`, `send_prepare.go` | Uses resolved device settings (composing, mark-read). |
+| Chat listing/history | `chat.go` | Device ID from context → repository filters. |
+| Message download | `message.go` | Uses `infrastructure/media`; persists `local_media_path`. |
+| Device operations | `device.go` | `DeviceManager` + auth bindings. |
 
 ## CONVENTIONS
 
-- Constructor names are `New*Service` and return the matching domain interface.
-- Validate before doing network/storage work: `validations.Validate*`.
-- Resolve WhatsApp clients from context with `whatsapp.ClientFromContext(ctx)`.
-- For chat history, derive device scope with `deviceIDFromContext(ctx)` and pass it to repository filters.
-- For send operations, sanitize/validate phone/JID, build whatsmeow payloads, send, then store sent messages with context when appropriate.
-- Preserve existing error style: package errors from `pkg/error`, wrapped validation errors, and direct `fmt.Errorf` for contextual failures.
+- Constructors: `New*Service` returning domain interface.
+- Validate first: `validations.Validate*`.
+- Client: `whatsapp.ClientFromContext(ctx)`.
+- Auth checks: `domainAuth.MustFromContext(ctx)` for key type / account scope.
+- Device settings: always `ResolveSettings` before send/presence/webhook behavior that depends on config.
+- Errors: `pkg/error` aliases, validation wraps, contextual `fmt.Errorf`.
+
+## INIT ORDER (cmd/root.go)
+
+`deviceSettingsUsecase` must exist before `sendUsecase` and `chatRetentionUsecase`.
 
 ## ANTI-PATTERNS
 
-- Do not fall back to the global client when a request has an explicit device context.
-- Do not skip validation because the REST handler already parsed the body.
-- Do not return Fiber/MCP response objects from usecases.
-- Do not perform unscoped chat/message reads from this layer.
-
-## TESTING
-
-- Existing usecase tests are narrow. Add focused tests when changing mapping, MIME/media decisions, or device-scoped chat behavior.
-- Stubs live beside tests rather than using gomock/mockery.
+- Do not fall back to global client when device context is set.
+- Do not skip validation because REST parsed the body.
+- Do not return Fiber/MCP types from usecases.
+- Do not read chat/message data without device scope.

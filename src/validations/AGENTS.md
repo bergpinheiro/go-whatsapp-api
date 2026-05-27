@@ -1,6 +1,6 @@
 # VALIDATIONS
 
-Generated: 2026-05-24
+Generated: 2026-05-27
 
 ## OVERVIEW
 
@@ -10,23 +10,22 @@ Validation functions enforce request shape before usecases touch whatsmeow, stor
 
 | Task | Location | Notes |
 |------|----------|-------|
-| Send validation | `send_validation.go` | Phone format, file-vs-URL, MIME, max sizes, duration, mentions, poll options. |
-| Chat validation | `chat_validation.go` | Mutates request defaults for limit/offset before validating. |
-| Group validation | `group_validation.go` | Uses whatsmeow participant action constants. |
-| Message validation | `message_validation.go` | Watch boolean `Required` behavior. |
-| Tests | `*_test.go` | Table-driven, expected error equality or substring checks. |
+| Send validation | `send_validation.go` | Phone, file-vs-URL, MIME, max sizes, polls. |
+| Chat validation | `chat_validation.go` | Default limit/offset before rules. |
+| Group validation | `group_validation.go` | whatsmeow participant actions. |
+| Message validation | `message_validation.go` | Download/update/react; watch bool `Required`. |
+| Device settings | (in usecase) | Numeric bounds e.g. `history_retention_days >= 0` in `device_settings.go`. |
+| Tests | `*_test.go` | Table-driven. |
 
 ## CONVENTIONS
 
-- Use `validation.ValidateStructWithContext(ctx, &request, validation.Field(...))`.
-- Wrap ozzo errors as `pkgError.ValidationError(err.Error())`.
-- Add custom checks after ozzo validation for cross-field rules and domain-specific formats.
-- Phone numbers must be international format; Indonesian local `08...` should fail.
-- `@everyone` is a special mention and bypasses phone validation.
-- Multipart tests usually construct `multipart.FileHeader` with a `Content-Type` header directly.
+- `validation.ValidateStructWithContext(ctx, &request, validation.Field(...))`.
+- Wrap ozzo errors: `pkgError.ValidationError(err.Error())`.
+- Phones: international format; Indonesian `08...` fails; `@everyone` bypasses phone check.
+- Max sizes align with `config.WhatsappSettingMax*`.
 
 ## ANTI-PATTERNS
 
-- Do not use `validation.Required` on a plain `bool` when `false` is valid; use a pointer or explicit validation pattern.
-- Do not accept both file and URL for request types that require exactly one input.
-- Do not let max-size checks drift from `config.WhatsappSettingMax*`.
+- No `validation.Required` on plain `bool` when `false` is valid.
+- No accepting both file and URL when exactly one is required.
+- Do not validate auth/API keys here; auth usecase owns that.

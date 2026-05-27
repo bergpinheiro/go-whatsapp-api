@@ -1,6 +1,6 @@
 # DOMAINS
 
-Generated: 2026-05-24
+Generated: 2026-05-27
 
 ## OVERVIEW
 
@@ -10,30 +10,37 @@ Domain packages hold request/response DTOs and interfaces for usecases and stora
 
 ```text
 domains/
+├── account/       # Account CRUD DTOs
+├── auth/          # API keys, auth context, IAuthUsecase / IAuthRepository
 ├── app/ chat/ device/ group/ message/ newsletter/ user/
-├── send/          # one file per send request type plus combined sender interface
-└── chatstorage/   # chat/message/device storage entities, filters, repository interface
+├── device/        # DeviceSettings, PatchDeviceSettingsRequest, IDeviceSettingsUsecase
+├── send/          # One file per send type + composed ISendUsecase
+└── chatstorage/   # Entities, filters, IChatStorageRepository, IChatRetentionUsecase
 ```
 
 ## WHERE TO LOOK
 
 | Task | Location | Notes |
 |------|----------|-------|
-| Add send request | `send/<type>.go`, `send/interfaces.go` | Keep `BaseRequest` embedding if the request targets a chat/contact. |
-| Add usecase contract | `<domain>/interfaces.go` | Return the domain interface from `usecase.New*Service`. |
-| Add chat storage method | `chatstorage/interfaces.go` | Also update concrete repository and WhatsApp storage wrapper. |
-| Add response field | Matching DTO file | Check REST/MCP serialization expectations before renaming JSON fields. |
+| Auth contracts | `auth/interfaces.go`, `auth/context.go` | Key types: global, account, session. |
+| Device settings | `device/settings.go`, `device/interfaces.go` | JSON fields mirror effective runtime config per device. |
+| Chat retention admin | `chatstorage/retention.go` | `PurgeChatStorageRequest/Result`. |
+| Add send request | `send/<type>.go`, `send/interfaces.go` | Keep `BaseRequest` embedding for chat targets. |
+| Add storage method | `chatstorage/interfaces.go` | Update repository + `chatstorage_wrapper.go`. |
+
+## DEVICE SETTINGS FIELDS (representative)
+
+Merged from env defaults + DB patch: webhooks, presence, `media_auto_download`, `history_retention_days`, chatwoot block, auto-reply, mark-read, etc. Patch uses pointers; nil = unchanged.
 
 ## CONVENTIONS
 
-- DTOs use JSON tags for API payloads and may include form/multipart fields where existing request types already do.
-- Send requests are split by message type, but `ISendUsecase` composes smaller sender interfaces for compatibility.
-- Chat filters use pointer booleans, for example `*bool`, when "not set" differs from `false`.
-- Storage entities carry `DeviceID`; preserve it through chat/message flows.
-- Existing contracts expose whatsmeow types in places. Keep that local to contracts that already need protocol details.
+- DTOs use JSON tags; preserve names used by REST, OpenAPI, and UI.
+- Chat filters use `*bool` when unset differs from `false`.
+- Storage entities carry `DeviceID`; messages also have `LocalMediaPath` for downloaded media.
+- Some contracts expose whatsmeow types where already established (send/storage).
 
 ## ANTI-PATTERNS
 
-- Do not put validation rules, SQL, Fiber handlers, MCP tool parsing, or whatsmeow send logic in domain packages.
-- Do not add a chat/message repository method that cannot be scoped by device.
-- Do not rename JSON fields casually; views, REST clients, MCP tools, docs, and tests may rely on them.
+- No validation, SQL, Fiber, or whatsmeow logic in domain packages.
+- No unscoped chat/message repository methods.
+- Do not reintroduce `auto_download_media`; use `media_auto_download`.

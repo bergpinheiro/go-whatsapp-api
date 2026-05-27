@@ -1,12 +1,31 @@
 # PROJECT KNOWLEDGE BASE
 
-Generated: 2026-05-24
-Commit: 438d0a1
-Branch: feat/daily-presence-pulse
+Generated: 2026-05-27
+Commit: 79941c9
+Branch: main
 
 ## OVERVIEW
 
-Go WhatsApp Web Multi-Device is a Go 1.25.5 WhatsApp Web API server with REST and MCP SSE modes. It uses whatsmeow for multi-device WhatsApp sessions, Fiber for REST, plain Vue 3 modules for the embedded UI, and SQLite-backed chat/session storage by default.
+Go WhatsApp Web Multi-Device is a Go 1.25.5 WhatsApp Web API server with REST and MCP SSE modes. It uses whatsmeow for multi-device sessions, Fiber for REST, plain Vue 3 modules for the embedded UI, API-key auth with accounts/device bindings, and **three configurable SQL backends** (SQLite file or Postgres) plus filesystem media.
+
+## CHILD AGENTS MAP
+
+Read the matching `AGENTS.md` **before** editing that area. Cursor skill: `.cursor/skills/gowa-codebase/SKILL.md`.
+
+| Path | Scope |
+|------|--------|
+| [src/domains/AGENTS.md](src/domains/AGENTS.md) | DTOs, interfaces (`auth`, `device`, `chatstorage`, `send`, …) |
+| [src/usecase/AGENTS.md](src/usecase/AGENTS.md) | Orchestration: auth, device settings, send, chat retention, … |
+| [src/validations/AGENTS.md](src/validations/AGENTS.md) | ozzo-validation before usecases |
+| [src/ui/AGENTS.md](src/ui/AGENTS.md) | REST/MCP/websocket adapters, middleware |
+| [src/views/AGENTS.md](src/views/AGENTS.md) | Embedded Vue 3 UI (auth, devices, settings) |
+| [src/infrastructure/whatsapp/AGENTS.md](src/infrastructure/whatsapp/AGENTS.md) | whatsmeow, events, webhooks, device manager |
+| [src/infrastructure/chatstorage/AGENTS.md](src/infrastructure/chatstorage/AGENTS.md) | Chat mirror SQL, migrations, retention purge |
+| [src/infrastructure/auth/AGENTS.md](src/infrastructure/auth/AGENTS.md) | Platform DB: accounts, API keys, device_settings |
+| [src/infrastructure/media/AGENTS.md](src/infrastructure/media/AGENTS.md) | Media download paths, presigned URLs, file purge |
+| [src/infrastructure/chatwoot/AGENTS.md](src/infrastructure/chatwoot/AGENTS.md) | Chatwoot sync and optional PG import |
+
+Env reference: [src/.env.example](src/.env.example), Docker: [docker/.env.example](docker/.env.example).
 
 ## STRUCTURE
 
@@ -14,90 +33,87 @@ Go WhatsApp Web Multi-Device is a Go 1.25.5 WhatsApp Web API server with REST an
 go-whatsapp-web-multidevice/
 ├── src/                         # Go module root; run Go commands here
 │   ├── main.go                  # go:embed views, then cmd.Execute
-│   ├── cmd/                     # Cobra root, rest, mcp, global app wiring
-│   ├── config/                  # Mutable package globals bound from flags/env
+│   ├── cmd/                     # Cobra, rest/mcp, DB init (platform, chat, whatsapp)
+│   ├── config/                  # Mutable package globals from flags/env
 │   ├── domains/                 # Interfaces and DTOs; see child AGENTS
 │   ├── usecase/                 # Business orchestration; see child AGENTS
 │   ├── validations/             # ozzo-validation plus table tests
 │   ├── ui/                      # REST, MCP, websocket adapters
 │   ├── infrastructure/
-│   │   ├── whatsapp/            # Device manager, events, presence pulse, JID utilities
-│   │   ├── chatstorage/         # chat/message/device SQL repository
-│   │   └── chatwoot/            # Chatwoot REST sync and direct PG import
+│   │   ├── auth/                # Platform auth repository (SQLite/Postgres)
+│   │   ├── media/               # Unified download, presigned URLs, purge
+│   │   ├── whatsapp/            # Device manager, events, presence, webhooks
+│   │   ├── chatstorage/         # Chat/message SQL + retention scheduler
+│   │   └── chatwoot/            # Chatwoot REST sync and PG import
 │   ├── views/                   # Embedded Vue 3 plain JS UI
 │   ├── statics/                 # Runtime media, QR codes, send items
-│   └── storages/                # Runtime SQLite DBs and history dumps
-├── docs/                        # OpenAPI, webhook payload docs, SDK config
-├── docker/                      # Multi-stage Alpine image and entrypoint
-└── .github/workflows/           # Docker publish, release, latest promotion
+│   └── storages/                # Runtime SQLite DBs (when using file: URIs)
+├── docs/                        # OpenAPI, webhook payload docs
+├── docker/                      # Dockerfile, entrypoint, postgres/init.sql
+└── docker-compose.yml           # Postgres + app (optional dev stack)
 ```
+
+## STORAGE (three SQL backends + disk)
+
+| Purpose | Env | Local default | Postgres |
+|---------|-----|---------------|----------|
+| Platform auth | `PLATFORM_DB_URI` | `file:storages/platform.db` | `postgres://…/gowa_platform` |
+| WhatsApp session | `DB_URI` | `file:storages/whatsapp.db` | `postgres://…/gowa_whatsapp` |
+| Chat history mirror | `CHAT_STORAGE_URI` | `file:storages/chatstorage.db` | `postgres://…/gowa_chatstorage` |
+| Media files | — | `statics/media/` | always filesystem |
+
+Init: `cmd/platform_db.go`, `cmd/chat_storage_db.go`, `infrastructure/whatsapp/database.go`.
 
 ## WHERE TO LOOK
 
 | Task | Location | Notes |
 |------|----------|-------|
-| Add message type | `src/domains/send/`, `src/usecase/send.go`, `src/validations/send_validation.go`, `src/ui/rest/send.go` | MCP support is optional and currently partial. |
-| Add REST endpoint | `src/ui/rest/`, `src/usecase/`, `src/domains/` | Handler parses request, usecase validates/executes, domain owns DTO/interface. |
-| Add MCP tool | `src/ui/mcp/` | Register in `Add*Tools`; resolve a device with `helpers.ContextWithDefaultDevice`. |
-| Handle WhatsApp event | `src/infrastructure/whatsapp/event_*.go` | Register the concrete event in `event_handler.go`. |
-| Presence behavior | `src/infrastructure/whatsapp/event_handler.go`, `src/infrastructure/whatsapp/presence_pulse.go`, `src/cmd/helpers.go` | Connect-time presence and scheduled available/unavailable pulses. |
-| Add chat storage method | `src/domains/chatstorage/interfaces.go`, `src/infrastructure/chatstorage/sqlite_repository.go`, `src/infrastructure/whatsapp/chatstorage_wrapper.go` | Keep wrapper behavior in sync with the interface. |
-| Add DB migration | `src/infrastructure/chatstorage/sqlite_repository.go` `getMigrations()` | Append only. Current list has 22 migrations. |
-| Add UI component | `src/views/components/`, `src/views/index.html` | Plain JS modules, no `.vue` single-file components. |
-| Device management | `src/infrastructure/whatsapp/device_manager.go` | Central registry and purge/load/create logic. |
-| Chatwoot integration | `src/infrastructure/chatwoot/` and `src/ui/rest/chatwoot.go` | REST sync plus optional direct Postgres import. |
-| CLI flags / config | `src/cmd/root.go`, `src/config/settings.go`, `src/.env.example` | Flags and env mutate config package globals. |
-| Shared helpers | `src/pkg/utils/`, `src/pkg/error/`, `src/pkg/sqlite/` | Utilities, aliased package errors, and CGO/purego SQLite driver selection. |
-| Docker/release | `docker/golang.Dockerfile`, `.github/workflows/*.yaml` | Multi-arch Docker, GitHub Actions, and generated GoReleaser configs. |
+| Add REST endpoint | `src/ui/rest/`, `src/usecase/`, `src/domains/` | Protected by `ApiKeyAuth` + `AuthzDevice` unless public. |
+| Admin / global key | `src/ui/rest/admin.go`, `src/usecase/auth.go` | Requires global API key. |
+| Device settings | `src/domains/device/`, `src/usecase/device_settings.go`, `src/infrastructure/auth/device_settings.go` | Merged with env defaults; PATCH partial updates. |
+| Chat retention | `src/infrastructure/chatstorage/retention_scheduler.go`, `src/usecase/chat_retention.go`, `src/cmd/helpers.go` | Global + optional per-device `history_retention_days`. |
+| Media download / webhook URL | `src/infrastructure/media/`, `src/infrastructure/whatsapp/event_message*.go` | `MEDIA_*` env; presigned `GET /media/s/{token}`. |
+| Add chat storage method | `domains/chatstorage/interfaces.go`, `chatstorage/sqlite_repository.go`, `whatsapp/chatstorage_wrapper.go` | Append migrations only (currently **23**). |
+| Add UI component | `src/views/components/`, `src/views/index.html` | Register imports; Platform section for auth/devices. |
+| CLI / env | `src/cmd/root.go`, `src/config/settings.go`, `src/.env.example` | Global env = bootstrap defaults; many overridden by `device_settings`. |
+| Docker dev | `docker-compose.yml`, `docker/.env.example` | Copy template to `src/.env`. |
 
 ## CODE MAP
 
 | Symbol | Type | Location | Role |
 |--------|------|----------|------|
-| `cmd.Execute` | function | `src/cmd/root.go` | Stores embedded views and runs Cobra root command. |
-| `initApp` | function | `src/cmd/root.go` | Creates folders, DBs, WhatsApp client, device manager, repositories, and usecases. |
-| `DeviceManager` | struct | `src/infrastructure/whatsapp/device_manager.go` | Owns active device registry and persisted device records. |
-| `DeviceInstance` | struct | `src/infrastructure/whatsapp/device_instance.go` | Wraps per-device ID, JID, client, state, and storage. |
-| `IChatStorageRepository` | interface | `src/domains/chatstorage/interfaces.go` | Storage contract for chats, messages, calls, stats, schema, and device records. |
-| `SQLiteRepository` | struct | `src/infrastructure/chatstorage/sqlite_repository.go` | Implements chat storage and inline migrations. |
-| `deviceChatStorage` | wrapper | `src/infrastructure/whatsapp/chatstorage_wrapper.go` | Injects or enforces device scoping for event-side storage access. |
-| `StartPresencePulseScheduler` | function | `src/infrastructure/whatsapp/presence_pulse.go` | Periodically marks connected devices available, then unavailable. |
-| `NormalizeJIDFromLID` | function | `src/infrastructure/whatsapp/jid_utils.go` | Converts `@lid` JIDs to phone JIDs where whatsmeow can resolve them. |
-| `DeviceMiddleware` | middleware | `src/ui/rest/middleware/device.go` | Resolves `X-Device-Id` or `device_id` and injects device context. |
-| `ContextWithDefaultDevice` | helper | `src/ui/mcp/helpers/context.go` | MCP equivalent of REST device middleware for default/only device. |
+| `initApp` | function | `src/cmd/root.go` | Wires platform DB, auth, chat storage, whatsmeow, usecases. |
+| `initPlatformDB` | function | `src/cmd/platform_db.go` | SQLite or Postgres for platform auth. |
+| `initChatStorageDB` | function | `src/cmd/chat_storage_db.go` | SQLite or Postgres for chat mirror. |
+| `DeviceManager` | struct | `src/infrastructure/whatsapp/device_manager.go` | Active device registry. |
+| `IAuthUsecase` | interface | `src/domains/auth/interfaces.go` | API keys, accounts, device access. |
+| `IDeviceSettingsUsecase` | interface | `src/domains/device/` | Resolve/merge/patch per-device settings. |
+| `IChatRetentionUsecase` | interface | `src/domains/chatstorage/retention.go` | Admin manual purge. |
+| `SQLiteRepository` | struct | `src/infrastructure/chatstorage/sqlite_repository.go` | Chat SQL + dialect (SQLite/Postgres). |
+| `deviceChatStorage` | wrapper | `src/infrastructure/whatsapp/chatstorage_wrapper.go` | Device-scoped storage for events. |
+| `ApiKeyAuth` | middleware | `src/ui/rest/middleware/apikey.go` | `X-API-Key`; public paths include `/health`, `/media/s/*`, UI assets. |
+| `DeviceMiddleware` | middleware | `src/ui/rest/middleware/device.go` | Resolves `X-Device-Id`. |
 
 ## CONVENTIONS
 
-- Go commands run from `src/`; the repo root is not the Go module root.
-- Config priority is Cobra flags, then env/Viper, then `.env` loaded from `src/`.
-- REST and MCP share the same app initialization and cannot safely run together against the same whatsmeow state in one process.
-- Process-wide helpers in `cmd/helpers.go` guard auto-reconnect and presence-pulse startup for both REST and MCP.
-- `domains/` defines DTOs and interfaces. Current contracts expose some whatsmeow and multipart types; follow existing contracts but do not add executable business logic there.
-- Usecases validate first, then obtain the device/client from context, then call whatsmeow/storage.
-- Device-scoped REST routes must pass `whatsapp.ContextWithDevice(c.UserContext(), getDeviceFromCtx(c))`.
-- MCP handlers do not receive `X-Device-Id`; they resolve the default/only device via `ContextWithDefaultDevice`.
-- Optional boolean filters use `*bool` so nil means "not provided".
-- Tests are colocated as `*_test.go`, mostly table-driven with `testify/assert` and occasional `testify/suite`.
+- Go commands run from `src/`; repo root is not the Go module root.
+- Config: Cobra flags → env/Viper → `src/.env`.
+- REST and MCP share `initApp` but must not run together in one process on the same whatsmeow state.
+- `deviceSettingsUsecase` is initialized **before** `sendUsecase` in `initApp`.
+- Device-scoped REST: `whatsapp.ContextWithDevice(c.UserContext(), getDeviceFromCtx(c))`.
+- Chat/message `device_id` in DB = `client.Store.ID.ToNonAD().String()` after login.
+- Optional booleans in filters/settings use `*bool` (nil = not provided).
+- Commit titles/descriptions in **English**.
 
 ## ANTI-PATTERNS
 
-- Do not query chats or messages without `device_id` scoping for user-facing/device-scoped flows.
-- Do not use `instance.ID()` as the chat/message table `device_id` after login; use `client.Store.ID.ToNonAD().String()` when deriving the WhatsApp storage identity.
-- Do not use raw `@lid` event JIDs for DB lookups; normalize with `NormalizeJIDFromLID()` first.
-- Do not add `IChatStorageRepository` methods without updating `chatstorage_wrapper.go` and the concrete repository.
-- Do not insert migrations in the middle of `getMigrations()`; append new entries only.
-- Do not remove the `evt.Sender.Device != 0` receipt check; it prevents duplicate webhook deliveries from linked devices.
-- Do not put generated/runtime media, QR codes, SQLite DBs, or history dumps into source-oriented docs or commits unless explicitly requested.
-
-## UNIQUE STYLES
-
-- Cobra subcommands are registered by `init()` side effects in `cmd/rest.go` and `cmd/mcp.go`.
-- The app uses mutable package globals for config, clients, repositories, and usecases instead of dependency injection from `main`.
-- REST has wider coverage than MCP: REST send has 12 routes, MCP send currently has 6 tools.
-- Chat storage migrations are Go string literals in the repository, not external migration files.
-- The embedded UI uses Vue 3 from CDN, Fomantic UI modals/toasts, and custom delimiters `[[`, `]]`.
-- Release workflows generate GoReleaser YAML into `/tmp`; there is no committed `.goreleaser.yml`.
-- `src/pkg/error` declares package name `error`; import it with aliases such as `pkgError`.
+- Do not query chats/messages without `device_id` scoping in user-facing flows.
+- Do not use raw `@lid` JIDs for DB lookups; use `NormalizeJIDFromLID()`.
+- Do not add `IChatStorageRepository` methods without updating wrapper + repository.
+- Do not insert migrations in the middle of `getMigrations()`; append only.
+- Do not use removed env vars: `WHATSAPP_AUTO_DOWNLOAD_MEDIA`, `WHATSAPP_CHAT_STORAGE`, `auto_download_media` (use `MEDIA_*` / `media_auto_download`).
+- Do not expose `/statics/media/` as the webhook download URL; use presigned `/media/s/{token}`.
+- Do not commit `src/.env`, `statics/`, `storages/*.db`, or build artifacts.
 
 ## COMMANDS
 
@@ -106,16 +122,7 @@ cd src && go run . rest
 cd src && go run . mcp
 cd src && go build -o whatsapp
 cd src && go test ./...
-cd src && go vet ./...
-cd src && go mod tidy
 docker compose up --build
 ```
 
-## NOTES
-
-- Docker builds use `docker/golang.Dockerfile`, Go `1.25-alpine3.23`, CGO, and a final non-root `gowauser` process after the entrypoint fixes volume ownership.
-- Docker publish is tag/manual driven. Arch-specific `-amd`, `-arm`, and `-armv7` images are merged into a versioned manifest; `latest` is promoted by a separate manual workflow.
-- `release.yml` declares `workflow_dispatch`, but jobs are guarded to tag pushes, so manual dispatch currently skips release jobs.
-- `AppVersion` is hard-coded in `src/config/settings.go`; release workflows do not inject it with ldflags.
-- `status@broadcast` chat names intentionally resolve to `Status`.
-- `src/.air.toml` excludes `statics` and `storages`; keep hot reload from watching runtime data.
+Copy env: `cp src/.env.example src/.env` (or `docker/.env.example` for Compose).

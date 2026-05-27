@@ -1,0 +1,21 @@
+---
+description: GoWA project — read AGENTS.md child map before editing src/ or infrastructure
+globs: src/**/*
+alwaysApply: false
+---
+
+# GoWA agent map
+
+When editing files under `src/`, consult the matching **AGENTS.md**:
+
+- Root overview + storage table: `/AGENTS.md`
+- Subpackages: each folder's `AGENTS.md` (see CHILD AGENTS MAP in root)
+
+For multi-area changes, read every relevant child doc before coding.
+
+Use the project skill **gowa-codebase** (`.cursor/skills/gowa-codebase/SKILL.md`) for full routing and non-negotiables.
+
+Key reminders:
+- Three SQL URIs: `PLATFORM_DB_URI`, `DB_URI`, `CHAT_STORAGE_URI` (SQLite or Postgres each).
+- Media files always on disk (`statics/media/`); SQL stores `local_media_path` only.
+- Auth: `X-API-Key` + optional `X-Device-Id`; public paths include `/media/s/*`.

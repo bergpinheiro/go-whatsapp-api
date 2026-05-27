@@ -1,33 +1,41 @@
 # CHAT STORAGE
 
-Generated: 2026-05-24
+Generated: 2026-05-27
 
 ## OVERVIEW
 
-`SQLiteRepository` implements chat, message, call, reaction, statistic, schema, and device-record storage behind `domains/chatstorage.IChatStorageRepository`.
+`SQLiteRepository` (name retained) implements chat/message storage for **SQLite or Postgres** via `dialectDB` and `bindQuery`. Contract: `domains/chatstorage.IChatStorageRepository`.
 
 ## WHERE TO LOOK
 
 | Task | Location | Notes |
 |------|----------|-------|
-| Repository contract | `../../domains/chatstorage/interfaces.go` | Any method addition must be implemented here and in WhatsApp wrapper. |
-| SQL implementation | `sqlite_repository.go` | Single large repository file. |
-| Migrations | `sqlite_repository.go` `getMigrations()` | Append-only list, currently 22 migrations. |
-| Tests | `sqlite_repository_test.go` | Add coverage for schema/data isolation changes. |
+| DB init | `../../cmd/chat_storage_db.go` | `CHAT_STORAGE_URI`: `file:` or `postgres:`. |
+| Dialect | `dialect.go`, `dialect_db.go` | `?` → `$1` for Postgres; `dialectTx.Query` for tx reads. |
+| Repository | `sqlite_repository.go` | Migrations, CRUD, purge, `local_media_path`. |
+| Retention job | `retention_scheduler.go` | Started from `cmd/helpers.go` when `CHAT_STORAGE_RETENTION_DAYS > 0`. |
+| Wrapper | `../whatsapp/chatstorage_wrapper.go` | Device-scoped access from events. |
+
+## MIGRATIONS
+
+Append-only in `getMigrations()` — **23 migrations** (latest: `local_media_path` on `messages`).
+
+## RETENTION
+
+- `PurgeMessagesOlderThan(deviceID, cutoff)` — empty deviceID = all devices.
+- When `MEDIA_RETENTION_FOLLOW_CHAT=true`, collects `local_media_path` before delete and calls `media.PurgeLocalFiles`.
+- Per-device days: `CHAT_STORAGE_RETENTION_PER_DEVICE_ENABLED` + `device_settings.history_retention_days`.
 
 ## CONVENTIONS
 
-- Default chat storage URI is `file:storages/chatstorage.db`; connection setup is in `cmd/root.go`.
-- `chats` primary key is `(jid, device_id)`; `messages` primary key is `(id, chat_jid, device_id)`.
-- `GetMessages` and `SearchMessages` fail fast if device ID is missing.
-- Use `GetChatByDevice`, `DeleteChatByDevice`, `DeleteMessageByDevice`, and count-by-device variants for scoped flows.
-- `CreateMessage` and sent-message storage derive the current device identity from the whatsmeow client context.
-- `status@broadcast` must always produce display name `Status`.
-- Storage tests use real SQLite drivers, including temp DB and in-memory variants.
+- PK: `chats (jid, device_id)`, `messages (id, chat_jid, device_id)`.
+- `GetMessages` / `SearchMessages` require device ID.
+- `messageSelectColumns` constant — keep SELECT lists in sync with `scanMessage`.
+- `UpdateMessageLocalMediaPath` after media download.
+- `status@broadcast` display name → `Status`.
 
 ## ANTI-PATTERNS
 
-- Do not add new user-facing query paths that use `GetChat`, `DeleteChat`, or `GetMessageByID` without confirming device isolation.
-- Do not reorder or edit old migrations for a live DB; append a new migration.
-- Do not build SQL with untrusted string interpolation. Existing dynamic clauses use fixed fragments plus args.
-- Do not forget the device registry operations when changing purge/load behavior.
+- Do not reorder old migrations; append only.
+- Do not add repository methods without wrapper implementation.
+- Do not assume SQLite-only SQL in new queries; use `r.q()` / dialect binding.

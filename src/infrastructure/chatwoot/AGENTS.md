@@ -1,41 +1,38 @@
 # CHATWOOT INFRASTRUCTURE
 
-Generated: 2026-05-24
+Generated: 2026-05-27
 
 ## OVERVIEW
 
-This package handles Chatwoot API calls, live sync, historical import, and optional direct Postgres writes for Chatwoot history.
+Chatwoot REST client, live/history sync, optional direct Postgres import. Settings can be global (`CHATWOOT_*` env) or per-device via `device_settings.chatwoot`.
 
 ## STRUCTURE
 
 ```text
 chatwoot/
-├── client.go       # Chatwoot REST API client
-├── sync.go         # Sync service and message import flow
-├── sync_types.go   # Sync DTOs/state
-├── types.go        # Chatwoot API payloads
-└── pgimport/       # Direct PostgreSQL importer for historical messages
+├── client.go       # Chatwoot REST API
+├── sync.go         # Sync service, media download for import
+├── sync_types.go
+├── types.go
+└── pgimport/       # Direct PG writer (optional history import)
 ```
 
 ## WHERE TO LOOK
 
 | Task | Location | Notes |
 |------|----------|-------|
-| REST API behavior | `client.go` | HTTP calls to Chatwoot. |
-| Live/history sync | `sync.go` | Uses app/send usecases, storage, and Chatwoot settings. |
-| Direct DB import | `pgimport/` | SQL writer and identity mapping with sqlmock tests. |
-| REST surface | `../../ui/rest/chatwoot.go` | Webhook and manual sync endpoints. |
-| Config | `../../config/settings.go`, `../../cmd/root.go` | `CHATWOOT_*` env/flags. |
+| REST handlers | `../../ui/rest/chatwoot.go` | Sync + webhook (public POST). |
+| Config resolution | `device_settings` + env | Per-device overrides when patched. |
+| Media for sync | `sync.go` `downloadMedia` | Temp files; separate from `infrastructure/media` paths. |
 
 ## CONVENTIONS
 
-- Chatwoot webhook route is public relative to app Basic Auth and is registered before the Basic Auth middleware.
-- Outbound Chatwoot messages require a configured/selected device; preserve device context when calling send usecases.
-- Direct import is controlled by `ChatwootImportDBURI`; live forwarding still uses the REST API.
-- Tests include regular sync tests and `pgimport` sqlmock tests.
+- Webhook routes registered on root app **before** `ApiKeyAuth` (public).
+- Outbound sync needs device context and logged-in client.
+- `ChatwootImportDBURI` enables direct PG import path (distinct from live API).
 
 ## ANTI-PATTERNS
 
-- Do not mix direct Postgres historical import with live REST forwarding semantics.
-- Do not log API tokens or raw secrets from Chatwoot config.
-- Do not assume imported media is always downloadable; placeholder behavior is configurable.
+- Do not log API tokens.
+- Do not assume all historical media downloads succeed.
+- Do not conflate Chatwoot temp download paths with `local_media_path` / presigned webhook URLs.

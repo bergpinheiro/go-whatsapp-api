@@ -1,44 +1,47 @@
 # EMBEDDED WEB UI
 
-Generated: 2026-05-24
+Generated: 2026-05-27
 
 ## OVERVIEW
 
-The UI is embedded into the Go binary and served by Fiber. It uses Vue 3 plain JS modules, Fomantic UI, jQuery modals/toasts, Axios, and DataTables from CDNs.
+UI is embedded in the Go binary (`go:embed`) and served by Fiber. Vue 3 plain JS modules, Fomantic UI, Axios (`window.http`), custom delimiters `[[`, `]]`.
 
 ## STRUCTURE
 
 ```text
 views/
-├── index.html          # Imports all components, creates Vue app, manages selected device
-├── assets/app.css      # Local CSS
-├── assets/gowa.svg     # Logo
-└── components/         # One plain JS module per card/modal
-    └── generic/        # Reused form pieces
+├── index.html              # Platform + App sections, component registration
+├── assets/app.css
+└── components/
+    ├── AuthPanel.js        # API key, profile, accounts, account keys
+    ├── DeviceManager.js    # Devices, account filter, X-Device-Id context
+    ├── DeviceSettings.js   # Per-device settings accordion (incl. retention, media)
+    ├── SessionKeyManager.js # Session API keys per device
+    ├── App*.js, Send*.js, … # Operational cards (require selected device)
+    └── generic/FormRecipient.js
 ```
 
 ## WHERE TO LOOK
 
 | Task | Location | Notes |
 |------|----------|-------|
-| Add card/modal | `components/<Name>.js`, `index.html` | Import, register component, and place tag in the right grid. |
-| Shared recipient fields | `components/generic/FormRecipient.js` | Used by send/message/group components. |
-| Device selector | `components/DeviceManager.js`, `index.html` | Sets `X-Device-Id` and websocket query param. |
-| Chat UI | `components/ChatList.js`, `components/ChatMessages.js` | Handles null/empty API result cases. |
+| Auth / API key UX | `AuthPanel.js` | Stores key in `localStorage` → `window.applyApiKeyHeader`. |
+| Device context | `DeviceManager.js`, `index.html` | Emits `device-selected`; sets `X-Device-Id` on `window.http`. |
+| Device settings UI | `DeviceSettings.js` | PATCH `/admin/devices/{id}/settings` or device-scoped routes. |
+| Session keys | `SessionKeyManager.js` | `/me/keys` filtered by device. |
+| Add component | `components/*.js`, `index.html` | import → register in `Vue.createApp({ components })`. |
 
 ## CONVENTIONS
 
-- Components export default Vue option objects from plain `.js` files.
-- Templates are inline backtick strings in component modules.
-- Vue delimiters are `[[` and `]]` to avoid conflict with Go templates.
-- API calls go through `window.http`, whose base URL includes `AppBasePath`.
-- The selected device is sent as encoded `X-Device-Id`; websockets use `?device_id=`.
-- Use `showSuccessInfo` and `showErrorInfo` for user feedback.
-- Keep Fomantic UI modal IDs unique across components.
+- Default export = Vue options object from `.js` (no `.vue` SFCs).
+- API via `window.http` (base path + `X-API-Key` + device header).
+- Websocket: `?device_id=` query param.
+- Platform section works without selected device; App/Send sections gated on device.
+- Feedback: `showSuccessInfo` / `showErrorInfo`.
 
 ## ANTI-PATTERNS
 
-- Do not add `.vue` single-file components or a frontend build step unless the project explicitly changes direction.
-- Do not call `axios` directly if the request needs base path, auth, or device headers; use `window.http`.
-- Do not add components to `components/` without importing/registering them in `index.html`.
-- Do not assume there is always a selected or logged-in device.
+- Do not call raw `axios` for API routes (misses auth/device/base path).
+- Do not add components without registering in `index.html`.
+- Do not use old field names (`auto_download_media` → `media_auto_download`).
+- Rebuild/restart server after view changes (`go:embed`).
