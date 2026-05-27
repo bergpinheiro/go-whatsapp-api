@@ -126,6 +126,14 @@ func (r *deviceChatStorage) DeleteMessageByDevice(deviceID, id, chatJID string) 
 	return r.base.DeleteMessageByDevice(deviceID, id, chatJID)
 }
 
+func (r *deviceChatStorage) UpdateMessageLocalMediaPath(deviceID, chatJID, messageID, localPath string) error {
+	target := deviceID
+	if target == "" {
+		target = r.deviceID
+	}
+	return r.base.UpdateMessageLocalMediaPath(target, chatJID, messageID, localPath)
+}
+
 func (r *deviceChatStorage) StoreSentMessageWithContext(ctx context.Context, messageID string, senderJID string, recipientJID string, content string, timestamp time.Time, msg *waE2E.Message) error {
 	if _, ok := DeviceFromContext(ctx); !ok && r.deviceID != "" {
 		ctx = ContextWithDevice(ctx, NewDeviceInstance(r.deviceID, nil, nil))

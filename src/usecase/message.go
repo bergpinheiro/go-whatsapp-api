@@ -361,6 +361,10 @@ func (service serviceMessage) DownloadMedia(ctx context.Context, request domainM
 		return response, fmt.Errorf("failed to download media: %v", err)
 	}
 
+	if err := service.chatStorageRepo.UpdateMessageLocalMediaPath(deviceID, message.ChatJID, request.MessageID, extractedMedia.MediaPath); err != nil {
+		logrus.Warnf("Failed to persist local media path for %s: %v", request.MessageID, err)
+	}
+
 	// Get file size
 	fileInfo, err := os.Stat(extractedMedia.MediaPath)
 	if err != nil {

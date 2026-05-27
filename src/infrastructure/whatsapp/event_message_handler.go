@@ -38,7 +38,7 @@ func handleMessage(ctx context.Context, evt *events.Message, chatStorageRepo dom
 	}
 
 	// Auto-download media when configured
-	handleAutoDownloadMedia(ctx, evt, client)
+	handleAutoDownloadMedia(ctx, evt, client, chatStorageRepo)
 
 	// Auto-mark message as read if configured
 	handleAutoMarkRead(ctx, evt, client)

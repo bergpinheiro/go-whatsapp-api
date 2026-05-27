@@ -140,6 +140,17 @@ func initEnvConfig() {
 	if viper.IsSet("media_settings_per_device_enabled") {
 		config.MediaSettingsPerDeviceEnabled = viper.GetBool("media_settings_per_device_enabled")
 	}
+	if viper.IsSet("media_retention_follow_chat") {
+		config.MediaRetentionFollowChat = viper.GetBool("media_retention_follow_chat")
+	}
+	if envMediaPublicBaseURL := viper.GetString("media_public_base_url"); envMediaPublicBaseURL != "" {
+		config.MediaPublicBaseURL = envMediaPublicBaseURL
+	}
+	if viper.IsSet("media_presigned_ttl") {
+		if ttl := viper.GetDuration("media_presigned_ttl"); ttl > 0 {
+			config.MediaPresignedTTL = ttl
+		}
+	}
 	if envWebhook := viper.GetString("whatsapp_webhook"); envWebhook != "" {
 		webhook := strings.Split(envWebhook, ",")
 		config.WhatsappWebhook = webhook
@@ -328,6 +339,24 @@ func initFlags() {
 		"media-settings-per-device-enabled", "",
 		config.MediaSettingsPerDeviceEnabled,
 		`allow device_settings.media_auto_download to override global media auto-download`,
+	)
+	rootCmd.PersistentFlags().BoolVarP(
+		&config.MediaRetentionFollowChat,
+		"media-retention-follow-chat", "",
+		config.MediaRetentionFollowChat,
+		`delete local media files when chat history is purged`,
+	)
+	rootCmd.PersistentFlags().StringVarP(
+		&config.MediaPublicBaseURL,
+		"media-public-base-url", "",
+		config.MediaPublicBaseURL,
+		`public base URL for presigned media download links`,
+	)
+	rootCmd.PersistentFlags().DurationVarP(
+		&config.MediaPresignedTTL,
+		"media-presigned-ttl", "",
+		config.MediaPresignedTTL,
+		`TTL for presigned media download URLs`,
 	)
 	rootCmd.PersistentFlags().StringSliceVarP(
 		&config.WhatsappWebhook,

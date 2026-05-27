@@ -47,6 +47,10 @@ func (t *dialectTx) Prepare(query string) (*sql.Stmt, error) {
 	return t.tx.Prepare(bindQuery(t.dialect, query))
 }
 
+func (t *dialectTx) Query(query string, args ...any) (*sql.Rows, error) {
+	return t.tx.Query(bindQuery(t.dialect, query), args...)
+}
+
 func (t *dialectTx) Commit() error {
 	return t.tx.Commit()
 }
