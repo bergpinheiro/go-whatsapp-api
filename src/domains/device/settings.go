@@ -45,6 +45,9 @@ type DeviceSettings struct {
 	AccountValidation bool   `json:"account_validation"`
 
 	Chatwoot DeviceChatwootConfig `json:"chatwoot"`
+
+	// HistoryRetentionDays overrides global CHAT_STORAGE_RETENTION_DAYS when per-device retention is enabled. 0 = inherit global.
+	HistoryRetentionDays int `json:"history_retention_days"`
 }
 
 // PatchDeviceSettingsRequest supports partial updates; nil fields are ignored.
@@ -71,4 +74,6 @@ type PatchDeviceSettingsRequest struct {
 	AccountValidation *bool   `json:"account_validation,omitempty"`
 
 	Chatwoot *DeviceChatwootConfig `json:"chatwoot,omitempty"`
+
+	HistoryRetentionDays *int `json:"history_retention_days,omitempty"`
 }

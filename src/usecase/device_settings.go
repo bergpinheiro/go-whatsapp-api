@@ -180,6 +180,7 @@ func mergeStoredSettings(base *domainDevice.DeviceSettings, stored domainDevice.
 	base.AutoRejectCall = stored.AutoRejectCall
 	base.AutoDownloadMedia = stored.AutoDownloadMedia
 	base.AccountValidation = stored.AccountValidation
+	base.HistoryRetentionDays = stored.HistoryRetentionDays
 	base.Chatwoot = stored.Chatwoot
 }
 
@@ -232,6 +233,9 @@ func applyPatch(settings *domainDevice.DeviceSettings, patch domainDevice.PatchD
 	if patch.AccountValidation != nil {
 		settings.AccountValidation = *patch.AccountValidation
 	}
+	if patch.HistoryRetentionDays != nil {
+		settings.HistoryRetentionDays = *patch.HistoryRetentionDays
+	}
 	if patch.Chatwoot != nil {
 		settings.Chatwoot = *patch.Chatwoot
 	}
@@ -253,6 +257,9 @@ func validateDeviceSettings(settings *domainDevice.DeviceSettings) error {
 	}
 	if settings.PresenceIdleSeconds < 0 {
 		return fmt.Errorf("presence_idle_seconds must be >= 0")
+	}
+	if settings.HistoryRetentionDays < 0 {
+		return fmt.Errorf("history_retention_days must be >= 0")
 	}
 	for _, wh := range settings.Webhooks {
 		if strings.TrimSpace(wh.URL) == "" {

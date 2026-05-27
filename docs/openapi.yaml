@@ -4141,6 +4141,10 @@ components:
           type: boolean
         account_validation:
           type: boolean
+        history_retention_days:
+          type: integer
+          minimum: 0
+          description: Override global chat retention when CHAT_STORAGE_RETENTION_PER_DEVICE_ENABLED=true. 0 inherits global TTL.
         chatwoot:
           $ref: '#/components/schemas/DeviceChatwootConfig'
     PatchDeviceSettingsRequest:
@@ -4183,6 +4187,10 @@ components:
           type: boolean
         account_validation:
           type: boolean
+        history_retention_days:
+          type: integer
+          minimum: 0
+          description: Override global chat retention when CHAT_STORAGE_RETENTION_PER_DEVICE_ENABLED=true. 0 inherits global TTL.
         chatwoot:
           $ref: '#/components/schemas/DeviceChatwootConfig'
     DeviceSettingsResponse:

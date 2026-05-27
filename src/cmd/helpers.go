@@ -70,12 +70,23 @@ func startChatRetentionSchedulerIfEnabled() {
 	}
 
 	chatRetentionSchedulerOnce.Do(func() {
+		var resolver func(deviceID string) int
+		if config.ChatStorageRetentionPerDeviceEnabled && deviceSettingsUsecase != nil {
+			resolver = func(deviceID string) int {
+				settings, err := deviceSettingsUsecase.ResolveSettings(context.Background(), deviceID)
+				if err != nil || settings == nil {
+					return 0
+				}
+				return settings.HistoryRetentionDays
+			}
+		}
+
 		chatstorage.StartRetentionScheduler(
 			context.Background(),
 			chatStorageRepo,
 			config.ChatStorageRetentionInterval,
 			config.ChatStorageRetentionDays,
-			nil,
+			resolver,
 		)
 		logrus.Infof("chat retention scheduler started; days=%d interval=%s per_device=%v",
 			config.ChatStorageRetentionDays,
