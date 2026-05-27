@@ -1,4 +1,23 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gowa
+      POSTGRES_PASSWORD: gowa
+      POSTGRES_DB: gowa_platform
+    ports:
+      - "5432:5432"
+    volumes:
+      - gowa_postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gowa -d gowa_platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
   whatsapp_go:
     logging:
       driver: "json-file"
@@ -9,11 +28,20 @@ services:
       context: .
       dockerfile: ./docker/golang.Dockerfile
     restart: "on-failure"
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "3000:3000"
     env_file:
       - src/.env
+    environment:
+      PLATFORM_DB_URI: postgres://gowa:gowa@postgres:5432/gowa_platform?sslmode=disable
+      DB_URI: postgres://gowa:gowa@postgres:5432/gowa_whatsapp?sslmode=disable
+      CHAT_STORAGE_URI: file:storages/chatstorage.db
     volumes:
-      # Persist WhatsApp + chat DBs; entrypoint chowns for gowauser (uid 20001, gid 20000) on start.
       - ./storages:/app/storages
       - ./statics:/app/statics
+
+volumes:
+  gowa_postgres_data:
