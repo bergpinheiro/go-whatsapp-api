@@ -38,6 +38,9 @@ var (
 	MediaRetentionFollowChat      = true  // Delete local media files when chat history is purged
 	MediaPresignedTTL             = 24 * time.Hour
 	MediaPublicBaseURL            = "" // Public base URL for presigned media links (e.g. https://api.example.com)
+	MediaLottieConvertEnabled     = true
+	MediaLottieDefaultDelayMs     = 100
+	MediaLottieConverterScript    = "" // Path to convert.mjs; auto-detected when empty
 	WhatsappWebhook                   []string
 	WhatsappWebhookSecret             = "secret"
 	WhatsappWebhookInsecureSkipVerify = false          // Skip TLS certificate verification for webhooks (insecure)

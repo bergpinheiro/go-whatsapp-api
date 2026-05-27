@@ -52,11 +52,13 @@ func Download(ctx context.Context, client *whatsmeow.Client, req DownloadRequest
 	}
 
 	mimeType, caption, originalFilename := mediaMetadata(req.Media)
-	extension := determineExtension(originalFilename, mimeType)
 
 	if existing, ok := findExisting(req.DeviceID, req.ChatJID, req.MessageID, req.Timestamp); ok {
 		extracted.MediaPath = existing
 		extracted.MimeType = mimeType
+		if strings.HasSuffix(strings.ToLower(existing), ".webp") {
+			extracted.MimeType = "image/webp"
+		}
 		extracted.Caption = caption
 		return extracted, nil
 	}
@@ -71,11 +73,19 @@ func Download(ctx context.Context, client *whatsmeow.Client, req DownloadRequest
 		return extracted, fmt.Errorf("file size exceeds the maximum limit of %d bytes", maxFileSize)
 	}
 
+	if converted, newMime, convertedOK, convErr := MaybeConvertLottieSticker(ctx, mimeType, data); convErr != nil {
+		logrus.WithError(convErr).Warn("Lottie sticker conversion failed, storing original file")
+	} else if convertedOK {
+		data = converted
+		mimeType = newMime
+	}
+
 	targetDir := TargetDir(req.DeviceID, req.ChatJID, req.Timestamp)
 	if err := os.MkdirAll(targetDir, 0755); err != nil {
 		return extracted, fmt.Errorf("failed to create media directory: %w", err)
 	}
 
+	extension := determineExtension(originalFilename, mimeType)
 	targetPath := filepath.Join(targetDir, req.MessageID+extension)
 	if err := os.WriteFile(targetPath, data, 0600); err != nil {
 		return extracted, err
@@ -120,7 +130,7 @@ func determineExtension(originalFilename, mimeType string) string {
 	}
 
 	switch {
-	case strings.HasPrefix(mimeType, "image/webp"):
+	case mimeType == LottieStickerMimeType, strings.HasPrefix(mimeType, "image/webp"):
 		return ".webp"
 	case strings.HasPrefix(mimeType, "image/"):
 		return ".jpg"

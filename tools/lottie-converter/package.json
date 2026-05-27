@@ -1,0 +1,18 @@
+{
+  "name": "gowa-lottie-converter",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Convert WhatsApp Lottie stickers (application/was ZIP) to animated WebP",
+  "type": "module",
+  "main": "convert.mjs",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@lottiefiles/dotlottie-web": "^0.72.1",
+    "@napi-rs/canvas": "^1.0.0",
+    "adm-zip": "^0.5.16",
+    "node-webpmux": "^3.2.1",
+    "sharp": "^0.34.2"
+  }
+}

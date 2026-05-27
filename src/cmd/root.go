@@ -151,6 +151,17 @@ func initEnvConfig() {
 			config.MediaPresignedTTL = ttl
 		}
 	}
+	if viper.IsSet("media_lottie_convert_enabled") {
+		config.MediaLottieConvertEnabled = viper.GetBool("media_lottie_convert_enabled")
+	}
+	if viper.IsSet("media_lottie_default_delay_ms") {
+		if delay := viper.GetInt("media_lottie_default_delay_ms"); delay > 0 {
+			config.MediaLottieDefaultDelayMs = delay
+		}
+	}
+	if envLottieScript := viper.GetString("media_lottie_converter_script"); envLottieScript != "" {
+		config.MediaLottieConverterScript = envLottieScript
+	}
 	if envWebhook := viper.GetString("whatsapp_webhook"); envWebhook != "" {
 		webhook := strings.Split(envWebhook, ",")
 		config.WhatsappWebhook = webhook
@@ -357,6 +368,24 @@ func initFlags() {
 		"media-presigned-ttl", "",
 		config.MediaPresignedTTL,
 		`TTL for presigned media download URLs`,
+	)
+	rootCmd.PersistentFlags().BoolVarP(
+		&config.MediaLottieConvertEnabled,
+		"media-lottie-convert-enabled", "",
+		config.MediaLottieConvertEnabled,
+		`convert Lottie stickers (application/was) to animated WebP on download`,
+	)
+	rootCmd.PersistentFlags().IntVarP(
+		&config.MediaLottieDefaultDelayMs,
+		"media-lottie-default-delay-ms", "",
+		config.MediaLottieDefaultDelayMs,
+		`fallback frame delay in ms when converting Lottie stickers to WebP`,
+	)
+	rootCmd.PersistentFlags().StringVarP(
+		&config.MediaLottieConverterScript,
+		"media-lottie-converter-script", "",
+		config.MediaLottieConverterScript,
+		`path to Lottie convert.mjs script (auto-detected when empty)`,
 	)
 	rootCmd.PersistentFlags().StringSliceVarP(
 		&config.WhatsappWebhook,
