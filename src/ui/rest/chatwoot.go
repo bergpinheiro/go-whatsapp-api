@@ -7,10 +7,12 @@ import (
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/config"
 	domainApp "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/app"
 	domainChatStorage "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/chatstorage"
+	domainDevice "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/device"
 	domainSend "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/send"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/infrastructure/chatwoot"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/infrastructure/whatsapp"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/pkg/utils"
+	"github.com/aldinokemal/go-whatsapp-web-multidevice/usecase"
 	"github.com/gofiber/fiber/v2"
 	"github.com/sirupsen/logrus"
 )
@@ -20,6 +22,7 @@ type ChatwootHandler struct {
 	SendUsecase     domainSend.ISendUsecase
 	DeviceManager   *whatsapp.DeviceManager
 	ChatStorageRepo domainChatStorage.IChatStorageRepository
+	DeviceSettings  domainDevice.IDeviceSettingsUsecase
 }
 
 func NewChatwootHandler(
@@ -27,26 +30,45 @@ func NewChatwootHandler(
 	sendUsecase domainSend.ISendUsecase,
 	dm *whatsapp.DeviceManager,
 	chatStorageRepo domainChatStorage.IChatStorageRepository,
+	deviceSettings domainDevice.IDeviceSettingsUsecase,
 ) *ChatwootHandler {
 	return &ChatwootHandler{
 		AppUsecase:      appUsecase,
 		SendUsecase:     sendUsecase,
 		DeviceManager:   dm,
 		ChatStorageRepo: chatStorageRepo,
+		DeviceSettings:  deviceSettings,
 	}
 }
 
 func (h *ChatwootHandler) HandleWebhook(c *fiber.Ctx) error {
+	deviceID := c.Params("device_id")
+	if deviceID == "" {
+		deviceID = config.ChatwootDeviceID
+	}
+	return h.handleWebhookForDevice(c, deviceID)
+}
+
+func (h *ChatwootHandler) handleWebhookForDevice(c *fiber.Ctx, deviceID string) error {
 	logrus.Debugf("Chatwoot Webhook raw body: %s", string(c.Body()))
 
 	// Resolve device for outbound messages
-	instance, resolvedID, err := h.DeviceManager.ResolveDevice(config.ChatwootDeviceID)
+	instance, resolvedID, err := h.DeviceManager.ResolveDevice(deviceID)
 	if err != nil {
 		logrus.Errorf("Chatwoot Webhook: Failed to resolve device: %v", err)
 		return c.Status(fiber.StatusServiceUnavailable).JSON(utils.ResponseData{
 			Status:  fiber.StatusServiceUnavailable,
 			Code:    "DEVICE_NOT_AVAILABLE",
-			Message: fmt.Sprintf("No device available for Chatwoot: %v. Configure CHATWOOT_DEVICE_ID or ensure one device is registered.", err),
+			Message: fmt.Sprintf("No device available for Chatwoot: %v. Configure device_id route param, CHATWOOT_DEVICE_ID, or ensure one device is registered.", err),
+		})
+	}
+
+	settings := usecase.ResolveDeviceSettings(c.UserContext(), h.DeviceSettings, resolvedID)
+	if !settings.Chatwoot.Enabled && !config.ChatwootEnabled {
+		return c.Status(fiber.StatusServiceUnavailable).JSON(utils.ResponseData{
+			Status:  fiber.StatusServiceUnavailable,
+			Code:    "CHATWOOT_DISABLED",
+			Message: "Chatwoot integration is disabled for this device",
 		})
 	}
 	logrus.Debugf("Chatwoot Webhook: Using device %s", resolvedID)

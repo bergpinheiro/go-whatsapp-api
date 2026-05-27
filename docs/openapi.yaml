@@ -3771,10 +3771,11 @@ paths:
       operationId: chatwootWebhook
       tags:
         - chatwoot
-      summary: Chatwoot webhook endpoint
+      summary: Chatwoot webhook endpoint (legacy)
       description: |
         Receives webhook events from Chatwoot and sends messages to WhatsApp.
-        Configure this URL in your Chatwoot inbox webhook settings.
+        Uses `CHATWOOT_DEVICE_ID` or the only registered device when the path does not include `device_id`.
+        Prefer `/chatwoot/webhook/{device_id}` for multi-device setups with per-device Chatwoot settings.
         This endpoint is public and does not require `X-API-Key`.
       security: []
       requestBody:
@@ -3788,6 +3789,35 @@ paths:
           description: Webhook processed
         '503':
           description: Device not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBadRequest'
+
+  /chatwoot/webhook/{device_id}:
+    post:
+      operationId: chatwootWebhookForDevice
+      tags:
+        - chatwoot
+      summary: Chatwoot webhook endpoint for a specific device
+      description: |
+        Receives Chatwoot webhook events and routes outbound messages to the given WhatsApp device.
+        Requires Chatwoot to be enabled globally or in the device settings (`chatwoot.enabled`).
+        Public endpoint; no `X-API-Key` required.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdPath'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Chatwoot webhook payload
+      responses:
+        '200':
+          description: Webhook processed
+        '503':
+          description: Device not available or Chatwoot disabled
           content:
             application/json:
               schema:
@@ -4028,6 +4058,9 @@ components:
       type: object
       required:
         - url
+      description: |
+        A single webhook target. Devices may configure multiple entries in `webhooks`,
+        each with its own URL, secret, TLS setting, and event whitelist.
       properties:
         url:
           type: string

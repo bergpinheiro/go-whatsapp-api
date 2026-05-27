@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aldinokemal/go-whatsapp-web-multidevice/config"
 	domainDevice "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/device"
 	"github.com/sirupsen/logrus"
 	"go.mau.fi/whatsmeow"
@@ -172,4 +173,22 @@ func TouchPresenceActivity(ctx context.Context, instance *DeviceInstance) {
 
 func TouchPresenceActivityForClient(ctx context.Context, deviceID string, client *whatsmeow.Client) {
 	GetPresenceCoordinator().TouchActivity(ctx, deviceID, client)
+}
+
+func deviceIDFromContext(ctx context.Context) string {
+	if inst, ok := DeviceFromContext(ctx); ok && inst != nil {
+		return deviceIDFromInstance(inst)
+	}
+	return ""
+}
+
+func hasWebhookTargets(ctx context.Context) bool {
+	settings := resolveRuntimeDeviceSettings(ctx, deviceIDFromContext(ctx))
+	if len(resolveDeviceWebhookTargets(settings)) > 0 {
+		return true
+	}
+	if settings != nil && settings.Chatwoot.Enabled {
+		return true
+	}
+	return config.ChatwootEnabled
 }

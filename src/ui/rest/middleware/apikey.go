@@ -57,7 +57,7 @@ func isPublicPath(path string) bool {
 			strings.HasPrefix(path, base+"/assets/") {
 			return true
 		}
-		if path == base+"/chatwoot/webhook" {
+		if path == base+"/chatwoot/webhook" || strings.HasPrefix(path, base+"/chatwoot/webhook/") {
 			return true
 		}
 		return false
@@ -68,7 +68,7 @@ func isPublicPath(path string) bool {
 		strings.HasPrefix(path, "/assets/") {
 		return true
 	}
-	if path == "/chatwoot/webhook" {
+	if path == "/chatwoot/webhook" || strings.HasPrefix(path, "/chatwoot/webhook/") {
 		return true
 	}
 

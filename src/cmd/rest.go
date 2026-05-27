@@ -83,12 +83,13 @@ func restServer(_ *cobra.Command, _ []string) {
 
 	// Chatwoot webhook - public endpoint
 	if config.ChatwootEnabled {
-		chatwootHandler := rest.NewChatwootHandler(appUsecase, sendUsecase, dm, chatStorageRepo)
+		chatwootHandler := rest.NewChatwootHandler(appUsecase, sendUsecase, dm, chatStorageRepo, deviceSettingsUsecase)
 		webhookPath := "/chatwoot/webhook"
 		if config.AppBasePath != "" {
 			webhookPath = config.AppBasePath + webhookPath
 		}
 		app.Post(webhookPath, chatwootHandler.HandleWebhook)
+		app.Post(webhookPath+"/:device_id", chatwootHandler.HandleWebhook)
 	}
 
 	// Create base path group or use app directly
@@ -124,7 +125,7 @@ func restServer(_ *cobra.Command, _ []string) {
 
 	// Chatwoot sync routes
 	if config.ChatwootEnabled {
-		chatwootHandler := rest.NewChatwootHandler(appUsecase, sendUsecase, dm, chatStorageRepo)
+		chatwootHandler := rest.NewChatwootHandler(appUsecase, sendUsecase, dm, chatStorageRepo, deviceSettingsUsecase)
 		apiGroup.Post("/chatwoot/sync", chatwootHandler.SyncHistory)
 		apiGroup.Get("/chatwoot/sync/status", chatwootHandler.SyncStatus)
 	}

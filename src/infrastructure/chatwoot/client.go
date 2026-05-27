@@ -90,11 +90,15 @@ func init() {
 }
 
 func NewClient() *Client {
+	return NewClientFromConfig(config.ChatwootURL, config.ChatwootAPIToken, config.ChatwootAccountID, config.ChatwootInboxID)
+}
+
+func NewClientFromConfig(baseURL, apiToken string, accountID, inboxID int) *Client {
 	return &Client{
-		BaseURL:   strings.TrimRight(config.ChatwootURL, "/"),
-		APIToken:  config.ChatwootAPIToken,
-		AccountID: config.ChatwootAccountID,
-		InboxID:   config.ChatwootInboxID,
+		BaseURL:   strings.TrimRight(baseURL, "/"),
+		APIToken:  apiToken,
+		AccountID: accountID,
+		InboxID:   inboxID,
 		HTTPClient: &http.Client{
 			Timeout: 30 * time.Second,
 		},
