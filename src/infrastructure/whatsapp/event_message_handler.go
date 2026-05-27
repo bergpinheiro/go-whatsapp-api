@@ -107,12 +107,19 @@ func handleWebhookForward(ctx context.Context, evt *events.Message, client *what
 
 	if hasWebhookTargets(ctx) &&
 		!strings.Contains(evt.Info.SourceString(), "broadcast") {
-		go func(e *events.Message, c *whatsmeow.Client) {
+		var inst *DeviceInstance
+		if deviceInst, ok := DeviceFromContext(ctx); ok {
+			inst = deviceInst
+		}
+		go func(e *events.Message, c *whatsmeow.Client, deviceInst *DeviceInstance) {
 			webhookCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
+			if deviceInst != nil {
+				webhookCtx = ContextWithDevice(webhookCtx, deviceInst)
+			}
 			if err := forwardMessageToWebhook(webhookCtx, c, e); err != nil {
 				logrus.Error("Failed forward to webhook: ", err)
 			}
-		}(evt, client)
+		}(evt, client, inst)
 	}
 }

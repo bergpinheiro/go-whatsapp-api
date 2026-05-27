@@ -69,6 +69,23 @@ func (m *DeviceManager) GetDevice(id string) (*DeviceInstance, bool) {
 	return instance, ok
 }
 
+// FindByJID returns the registered device instance whose WhatsApp JID matches jid.
+func (m *DeviceManager) FindByJID(jid string) *DeviceInstance {
+	jid = strings.TrimSpace(jid)
+	if m == nil || jid == "" {
+		return nil
+	}
+
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, inst := range m.devices {
+		if inst != nil && inst.JID() == jid {
+			return inst
+		}
+	}
+	return nil
+}
+
 // IsHealthy returns true if the device manager is initialized and has a valid store connection.
 // Note: This is a service initialization check, not a live connectivity check.
 // Returning true indicates the internal store is ready, but does not guarantee

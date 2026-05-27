@@ -2,6 +2,7 @@ package whatsapp
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"time"
 
@@ -24,6 +25,7 @@ func SetDeviceSettingsProvider(provider DeviceSettingsProvider) {
 }
 
 func resolveRuntimeDeviceSettings(ctx context.Context, deviceID string) *domainDevice.DeviceSettings {
+	deviceID = settingsDeviceID(ctx, deviceID)
 	if globalDeviceSettingsProvider != nil {
 		if settings := globalDeviceSettingsProvider.ResolveSettings(ctx, deviceID); settings != nil {
 			return settings
@@ -180,6 +182,37 @@ func deviceIDFromContext(ctx context.Context) string {
 		return deviceIDFromInstance(inst)
 	}
 	return ""
+}
+
+func instanceIDFromContext(ctx context.Context) string {
+	if inst, ok := DeviceFromContext(ctx); ok && inst != nil {
+		return inst.ID()
+	}
+	return ""
+}
+
+// settingsDeviceID resolves the registry device ID used for device_settings lookups.
+// Settings are stored under the instance alias (e.g. "berg"), not the WhatsApp JID.
+func settingsDeviceID(ctx context.Context, fallback string) string {
+	if id := instanceIDFromContext(ctx); id != "" {
+		return id
+	}
+
+	fallback = strings.TrimSpace(fallback)
+	if fallback == "" {
+		return ""
+	}
+
+	if dm := GetDeviceManager(); dm != nil {
+		if inst := dm.FindByJID(fallback); inst != nil {
+			return inst.ID()
+		}
+		if inst, ok := dm.GetDevice(fallback); ok && inst != nil {
+			return inst.ID()
+		}
+	}
+
+	return fallback
 }
 
 func hasWebhookTargets(ctx context.Context) bool {
