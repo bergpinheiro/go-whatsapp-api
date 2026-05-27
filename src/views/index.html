@@ -43,6 +43,15 @@
         </h1>
     </div>
 
+    <div class="ui info message">
+        <div class="header">API Key</div>
+        <p>Protected routes require <code>X-API-Key</code>. Paste your global, account, or session key below.</p>
+        <div class="ui action input fluid">
+            <input id="apiKeyInput" type="password" placeholder="gowa_glb_... / gowa_acc_... / gowa_ses_...">
+            <button class="ui primary button" type="button" onclick="saveApiKeyFromInput()">Save</button>
+        </div>
+    </div>
+
     <div class="ui info message" v-if="selectedDeviceId">
         <div class="header">
             <i class="linkify icon"></i>
@@ -194,12 +203,38 @@
 
     const baseHost = `${window.location.protocol}//${window.location.hostname}${window.location.port ? ':' + window.location.port : ''}`;
     const DEVICE_ID_HEADER = 'X-Device-Id';
+    const API_KEY_HEADER = 'X-API-Key';
+    const API_KEY_STORAGE = 'gowa_api_key';
+
     window.http = axios.create({
         baseURL: `${baseHost}{{ .AppBasePath }}`
     });
-    {{ if isEnableBasicAuth .BasicAuthToken }}
-    window.http.defaults.headers.common['Authorization'] = "{{ .BasicAuthToken }}";
-    {{ end }}
+
+    window.applyApiKeyHeader = (apiKey) => {
+        const normalized = (apiKey || '').trim();
+        if (normalized) {
+            window.http.defaults.headers.common[API_KEY_HEADER] = normalized;
+            localStorage.setItem(API_KEY_STORAGE, normalized);
+        } else {
+            delete window.http.defaults.headers.common[API_KEY_HEADER];
+            localStorage.removeItem(API_KEY_STORAGE);
+        }
+    };
+
+    window.applyApiKeyHeader(localStorage.getItem(API_KEY_STORAGE) || '');
+
+    window.saveApiKeyFromInput = () => {
+        const input = document.getElementById('apiKeyInput');
+        window.applyApiKeyHeader(input ? input.value : '');
+        showSuccessInfo('API key saved for this browser session');
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const input = document.getElementById('apiKeyInput');
+        if (input) {
+            input.value = localStorage.getItem(API_KEY_STORAGE) || '';
+        }
+    });
 </script>
 <script type="module">
     import AppLogin from "{{ .AppBasePath }}/components/AppLogin.js";

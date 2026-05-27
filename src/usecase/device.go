@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	domainAuth "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/auth"
 	domainDevice "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/device"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/infrastructure/whatsapp"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/ui/websocket"
@@ -11,28 +12,48 @@ import (
 
 type serviceDevice struct {
 	manager *whatsapp.DeviceManager
+	auth    domainAuth.IAuthUsecase
 }
 
-func NewDeviceService(manager *whatsapp.DeviceManager) domainDevice.IDeviceUsecase {
+func NewDeviceService(manager *whatsapp.DeviceManager, auth domainAuth.IAuthUsecase) domainDevice.IDeviceUsecase {
 	return &serviceDevice{
 		manager: manager,
+		auth:    auth,
 	}
 }
 
-func (s *serviceDevice) ListDevices(_ context.Context) ([]domainDevice.Device, error) {
+func (s *serviceDevice) ListDevices(ctx context.Context) ([]domainDevice.Device, error) {
 	if s.manager == nil {
 		return []domainDevice.Device{}, nil
 	}
 
+	allowedIDs, allowAll, err := s.auth.AllowedDeviceIDs(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	allowedSet := make(map[string]struct{}, len(allowedIDs))
+	for _, id := range allowedIDs {
+		allowedSet[id] = struct{}{}
+	}
+
 	var result []domainDevice.Device
 	for _, inst := range s.manager.ListDevices() {
+		if !allowAll {
+			if _, ok := allowedSet[inst.ID()]; !ok {
+				continue
+			}
+		}
 		inst.UpdateStateFromClient()
 		result = append(result, convertInstance(inst))
 	}
 	return result, nil
 }
 
-func (s *serviceDevice) GetDevice(_ context.Context, deviceID string) (*domainDevice.Device, error) {
+func (s *serviceDevice) GetDevice(ctx context.Context, deviceID string) (*domainDevice.Device, error) {
+	if err := s.auth.CanAccessDevice(ctx, deviceID); err != nil {
+		return nil, err
+	}
 	if s.manager == nil {
 		return nil, fmt.Errorf("device manager not initialized")
 	}
@@ -43,7 +64,11 @@ func (s *serviceDevice) GetDevice(_ context.Context, deviceID string) (*domainDe
 	return nil, fmt.Errorf("device %s not found", deviceID)
 }
 
-func (s *serviceDevice) AddDevice(ctx context.Context, deviceID string) (*domainDevice.Device, error) {
+func (s *serviceDevice) AddDevice(ctx context.Context, deviceID, accountID string) (*domainDevice.Device, error) {
+	resolvedAccountID, err := s.auth.ResolveAccountIDForNewDevice(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
 	if s.manager == nil {
 		return nil, fmt.Errorf("device manager not initialized")
 	}
@@ -52,27 +77,50 @@ func (s *serviceDevice) AddDevice(ctx context.Context, deviceID string) (*domain
 	if err != nil {
 		return nil, err
 	}
+	if err := s.auth.BindDevice(ctx, inst.ID(), resolvedAccountID); err != nil {
+		s.manager.RemoveDevice(inst.ID())
+		return nil, err
+	}
+
 	device := convertInstance(inst)
 	return &device, nil
 }
 
-func (s *serviceDevice) RemoveDevice(_ context.Context, deviceID string) error {
+func (s *serviceDevice) RemoveDevice(ctx context.Context, deviceID string) error {
+	if err := s.auth.CanAccessDevice(ctx, deviceID); err != nil {
+		return err
+	}
+	if err := s.auth.CanManageDevices(ctx); err != nil {
+		return err
+	}
 	if s.manager == nil {
 		return fmt.Errorf("device manager not initialized")
+	}
+	if err := s.auth.UnbindDevice(ctx, deviceID); err != nil {
+		return err
 	}
 	s.manager.RemoveDevice(deviceID)
 	return nil
 }
 
-func (s *serviceDevice) LoginDevice(_ context.Context, _ string) error {
+func (s *serviceDevice) LoginDevice(ctx context.Context, deviceID string) error {
+	if err := s.auth.CanAccessDevice(ctx, deviceID); err != nil {
+		return err
+	}
 	return fmt.Errorf("device login per ID is not implemented yet")
 }
 
-func (s *serviceDevice) LoginDeviceWithCode(_ context.Context, _ string, _ string) (string, error) {
+func (s *serviceDevice) LoginDeviceWithCode(ctx context.Context, deviceID, phone string) (string, error) {
+	if err := s.auth.CanAccessDevice(ctx, deviceID); err != nil {
+		return "", err
+	}
 	return "", fmt.Errorf("device login with code is not implemented yet")
 }
 
 func (s *serviceDevice) LogoutDevice(ctx context.Context, deviceID string) error {
+	if err := s.auth.CanAccessDevice(ctx, deviceID); err != nil {
+		return err
+	}
 	if s.manager == nil {
 		return fmt.Errorf("device manager not initialized")
 	}
@@ -80,14 +128,14 @@ func (s *serviceDevice) LogoutDevice(ctx context.Context, deviceID string) error
 	if err := s.manager.PurgeDevice(ctx, deviceID); err != nil {
 		return err
 	}
+	if err := s.auth.UnbindDevice(ctx, deviceID); err != nil {
+		return err
+	}
 
-	// Broadcast device removal so UI clients can refresh.
 	var devices []domainDevice.Device
-	if s.manager != nil {
-		for _, inst := range s.manager.ListDevices() {
-			inst.UpdateStateFromClient()
-			devices = append(devices, convertInstance(inst))
-		}
+	for _, inst := range s.manager.ListDevices() {
+		inst.UpdateStateFromClient()
+		devices = append(devices, convertInstance(inst))
 	}
 
 	websocket.Broadcast <- websocket.BroadcastMessage{
@@ -102,7 +150,10 @@ func (s *serviceDevice) LogoutDevice(ctx context.Context, deviceID string) error
 	return nil
 }
 
-func (s *serviceDevice) ReconnectDevice(_ context.Context, deviceID string) error {
+func (s *serviceDevice) ReconnectDevice(ctx context.Context, deviceID string) error {
+	if err := s.auth.CanAccessDevice(ctx, deviceID); err != nil {
+		return err
+	}
 	if s.manager == nil {
 		return fmt.Errorf("device manager not initialized")
 	}
@@ -122,7 +173,10 @@ func (s *serviceDevice) ReconnectDevice(_ context.Context, deviceID string) erro
 	return fmt.Errorf("device %s not found", deviceID)
 }
 
-func (s *serviceDevice) GetStatus(_ context.Context, deviceID string) (bool, bool, error) {
+func (s *serviceDevice) GetStatus(ctx context.Context, deviceID string) (bool, bool, error) {
+	if err := s.auth.CanAccessDevice(ctx, deviceID); err != nil {
+		return false, false, err
+	}
 	if s.manager == nil {
 		return false, false, fmt.Errorf("device manager not initialized")
 	}
@@ -137,7 +191,6 @@ func (s *serviceDevice) GetStatus(_ context.Context, deviceID string) (bool, boo
 			return false, false, nil
 		}
 
-		// Update state snapshot based on live client flags
 		state := deriveState(inst)
 		_ = state
 		return client.IsConnected(), client.IsLoggedIn(), nil

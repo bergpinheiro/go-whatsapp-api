@@ -55,7 +55,8 @@ func (handler *Device) GetDevice(c *fiber.Ctx) error {
 
 func (handler *Device) AddDevice(c *fiber.Ctx) error {
 	var req struct {
-		DeviceID string `json:"device_id"`
+		DeviceID  string `json:"device_id"`
+		AccountID string `json:"account_id"`
 	}
 
 	if err := c.BodyParser(&req); err != nil {
@@ -67,7 +68,7 @@ func (handler *Device) AddDevice(c *fiber.Ctx) error {
 		})
 	}
 
-	device, err := handler.Service.AddDevice(c.UserContext(), req.DeviceID)
+	device, err := handler.Service.AddDevice(c.UserContext(), req.DeviceID, req.AccountID)
 	utils.PanicIfNeeded(err)
 
 	result := map[string]any{

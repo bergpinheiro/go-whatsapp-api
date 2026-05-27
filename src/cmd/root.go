@@ -15,12 +15,14 @@ import (
 	domainApp "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/app"
 	domainChat "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/chat"
 	domainChatStorage "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/chatstorage"
+	domainAuth "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/auth"
 	domainDevice "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/device"
 	domainGroup "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/group"
 	domainMessage "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/message"
 	domainNewsletter "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/newsletter"
 	domainSend "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/send"
 	domainUser "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/user"
+	"github.com/aldinokemal/go-whatsapp-web-multidevice/infrastructure/auth"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/infrastructure/chatstorage"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/infrastructure/whatsapp"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/pkg/sqlite"
@@ -43,6 +45,11 @@ var (
 	// Chat Storage
 	chatStorageDB   *sql.DB
 	chatStorageRepo domainChatStorage.IChatStorageRepository
+
+	// Platform auth storage
+	platformDB  *sql.DB
+	authRepo    domainAuth.IAuthRepository
+	authUsecase domainAuth.IAuthUsecase
 
 	// Usecase
 	appUsecase        domainApp.IAppUsecase
@@ -93,9 +100,14 @@ func initEnvConfig() {
 	if envOs := viper.GetString("app_os"); envOs != "" {
 		config.AppOs = envOs
 	}
-	if envBasicAuth := viper.GetString("app_basic_auth"); envBasicAuth != "" {
-		credential := strings.Split(envBasicAuth, ",")
-		config.AppBasicAuthCredential = credential
+	if envGlobalAPIKey := viper.GetString("app_global_api_key"); envGlobalAPIKey != "" {
+		config.AppGlobalAPIKey = envGlobalAPIKey
+	}
+	if viper.IsSet("app_require_auth") {
+		config.AppRequireAuth = viper.GetBool("app_require_auth")
+	}
+	if envPlatformDBURI := viper.GetString("platform_db_uri"); envPlatformDBURI != "" {
+		config.PlatformDBURI = envPlatformDBURI
 	}
 	if envBasePath := viper.GetString("app_base_path"); envBasePath != "" {
 		config.AppBasePath = envBasePath
@@ -216,11 +228,23 @@ func initFlags() {
 		config.AppOs,
 		`os name --os <string> | example: --os="Chrome"`,
 	)
-	rootCmd.PersistentFlags().StringSliceVarP(
-		&config.AppBasicAuthCredential,
-		"basic-auth", "b",
-		config.AppBasicAuthCredential,
-		"basic auth credential | -b=yourUsername:yourPassword",
+	rootCmd.PersistentFlags().StringVarP(
+		&config.AppGlobalAPIKey,
+		"global-api-key", "",
+		config.AppGlobalAPIKey,
+		`global admin API key --global-api-key <string> | example: --global-api-key="gowa_glb_..."`,
+	)
+	rootCmd.PersistentFlags().BoolVar(
+		&config.AppRequireAuth,
+		"app-require-auth",
+		config.AppRequireAuth,
+		`require X-API-Key on protected routes --app-require-auth <true/false>`,
+	)
+	rootCmd.PersistentFlags().StringVarP(
+		&config.PlatformDBURI,
+		"platform-db-uri", "",
+		config.PlatformDBURI,
+		`platform database URI for accounts and API keys --platform-db-uri <string> | example: --platform-db-uri="file:storages/platform.db" or postgres://user:pass@localhost:5432/gowa_platform`,
 	)
 	rootCmd.PersistentFlags().StringVarP(
 		&config.AppBasePath,
@@ -391,6 +415,21 @@ func initApp() {
 
 	ctx := context.Background()
 
+	var dialect string
+	platformDB, dialect, err = initPlatformDB()
+	if err != nil {
+		logrus.Fatalf("failed to initialize platform database: %v", err)
+	}
+
+	authRepo = auth.NewRepository(platformDB, dialect)
+	if err := authRepo.InitializeSchema(); err != nil {
+		logrus.Fatalf("failed to initialize auth schema: %v", err)
+	}
+	if err := auth.BootstrapGlobalKey(ctx, authRepo); err != nil {
+		logrus.Fatalf("failed to bootstrap global api key: %v", err)
+	}
+	authUsecase = usecase.NewAuthService(authRepo)
+
 	chatStorageDB, err = initChatStorage()
 	if err != nil {
 		// Terminate the application if chat storage fails to initialize to avoid nil pointer panics later.
@@ -422,7 +461,7 @@ func initApp() {
 	messageUsecase = usecase.NewMessageService(chatStorageRepo)
 	groupUsecase = usecase.NewGroupService()
 	newsletterUsecase = usecase.NewNewsletterService()
-	deviceUsecase = usecase.NewDeviceService(dm)
+	deviceUsecase = usecase.NewDeviceService(dm, authUsecase)
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.

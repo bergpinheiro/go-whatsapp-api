@@ -6,7 +6,7 @@ import "context"
 type IDeviceUsecase interface {
 	ListDevices(ctx context.Context) ([]Device, error)
 	GetDevice(ctx context.Context, deviceID string) (*Device, error)
-	AddDevice(ctx context.Context, deviceID string) (*Device, error)
+	AddDevice(ctx context.Context, deviceID, accountID string) (*Device, error)
 	RemoveDevice(ctx context.Context, deviceID string) error
 	LoginDevice(ctx context.Context, deviceID string) error
 	LoginDeviceWithCode(ctx context.Context, deviceID string, phone string) (string, error)

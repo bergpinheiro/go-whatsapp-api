@@ -13,9 +13,12 @@ var (
 	AppDebug               = false
 	AppOs                  = "GOWA"
 	AppPlatform            = waCompanionReg.DeviceProps_PlatformType(1)
-	AppBasicAuthCredential []string
+	AppGlobalAPIKey        = ""
+	AppRequireAuth         = true
 	AppBasePath            = ""
 	AppTrustedProxies      []string // Trusted proxy IP ranges (e.g., "0.0.0.0/0" for all, or specific CIDRs)
+
+	PlatformDBURI = "file:storages/platform.db"
 
 	McpPort = "8080"
 	McpHost = "localhost"

@@ -1,16 +1,27 @@
 openapi: "3.0.0"
 info:
   title: WhatsApp API MultiDevice
-  version: 8.3.1
+  version: 8.6.0
   description: |
-    This API is used for sending whatsapp via API.
+    This API is used for sending WhatsApp messages via REST.
+
+    Authentication:
+    - Protected routes require the `X-API-Key` header.
+    - Key types: `global` (`gowa_glb_...`), `account` (`gowa_acc_...`), `session` (`gowa_ses_...`).
+    - Global keys manage accounts and all devices.
+    - Account keys manage only their own devices and can create session keys.
+    - Session keys are scoped to a single device; `X-Device-Id` is optional for them.
 
     Device scoping:
-    - Send `X-Device-Id` on all device-scoped REST calls.
+    - Send `X-Device-Id` on device-scoped REST calls when using an account or global key.
     - WebSocket: connect to `/ws?device_id=<id>`.
 servers:
   - url: http://localhost:3000
 tags:
+  - name: auth
+    description: Authentication profile and API key management
+  - name: admin
+    description: Global admin operations (global API key only)
   - name: app
     description: Initial Connection to Whatsapp server
   - name: device
@@ -30,9 +41,361 @@ tags:
   - name: chatwoot
     description: Chatwoot integration for customer support
 security:
-  - basicAuth: []
+  - apiKeyAuth: []
 
 paths:
+  /health:
+    get:
+      operationId: healthCheck
+      tags:
+        - app
+      summary: Health check
+      description: Public endpoint for liveness/readiness probes. Does not require authentication.
+      security: []
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: OK
+        '503':
+          description: Service unavailable
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Service Unavailable
+
+  /admin/accounts:
+    post:
+      operationId: adminCreateAccount
+      tags:
+        - admin
+      summary: Create account
+      description: Requires a global API key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAccountRequest'
+      responses:
+        '200':
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+        '403':
+          description: Global API key required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorForbidden'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBadRequest'
+    get:
+      operationId: adminListAccounts
+      tags:
+        - admin
+      summary: List accounts
+      description: Requires a global API key.
+      responses:
+        '200':
+          description: Accounts listed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountListResponse'
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+        '403':
+          description: Global API key required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorForbidden'
+
+  /admin/accounts/{account_id}:
+    get:
+      operationId: adminGetAccount
+      tags:
+        - admin
+      summary: Get account
+      description: Requires a global API key.
+      parameters:
+        - $ref: '#/components/parameters/AccountIdPath'
+      responses:
+        '200':
+          description: Account retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+        '403':
+          description: Global API key required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorForbidden'
+        '404':
+          description: Account not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorNotFound'
+    patch:
+      operationId: adminUpdateAccount
+      tags:
+        - admin
+      summary: Update account
+      description: Requires a global API key.
+      parameters:
+        - $ref: '#/components/parameters/AccountIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAccountRequest'
+      responses:
+        '200':
+          description: Account updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+        '403':
+          description: Global API key required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorForbidden'
+        '404':
+          description: Account not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorNotFound'
+
+  /admin/accounts/{account_id}/keys:
+    post:
+      operationId: adminCreateAccountKey
+      tags:
+        - admin
+      summary: Create account API key
+      description: Requires a global API key. The plaintext key is returned once in `results.api_key`.
+      parameters:
+        - $ref: '#/components/parameters/AccountIdPath'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAPIKeyRequest'
+      responses:
+        '200':
+          description: Account API key created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateAPIKeyResponse'
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+        '403':
+          description: Global API key required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorForbidden'
+        '404':
+          description: Account not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorNotFound'
+
+  /admin/keys/{key_id}:
+    delete:
+      operationId: adminRevokeKey
+      tags:
+        - admin
+      summary: Revoke API key
+      description: Requires a global API key.
+      parameters:
+        - $ref: '#/components/parameters/KeyIdPath'
+      responses:
+        '200':
+          description: API key revoked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericResponse'
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+        '403':
+          description: Global API key required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorForbidden'
+
+  /me:
+    get:
+      operationId: getAuthProfile
+      tags:
+        - auth
+      summary: Get current API key profile
+      description: Returns metadata for the API key used in `X-API-Key`.
+      responses:
+        '200':
+          description: Profile retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthProfileResponse'
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+
+  /me/keys:
+    get:
+      operationId: listAccessibleKeys
+      tags:
+        - auth
+      summary: List accessible API keys
+      description: |
+        Global keys list account keys for all accounts.
+        Account keys list their own account keys and session keys for owned devices.
+      responses:
+        '200':
+          description: Keys listed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIKeyListResponse'
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+        '403':
+          description: Session keys cannot list keys
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorForbidden'
+
+  /me/devices/{device_id}/keys:
+    post:
+      operationId: createSessionKey
+      tags:
+        - auth
+      summary: Create session API key for a device
+      description: |
+        Requires a global or account API key with access to the target device.
+        The plaintext key is returned once in `results.api_key`.
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdPath'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAPIKeyRequest'
+      responses:
+        '200':
+          description: Session API key created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateAPIKeyResponse'
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorForbidden'
+        '404':
+          description: Device not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorNotFound'
+
+  /me/keys/{key_id}:
+    delete:
+      operationId: revokeAccessibleKey
+      tags:
+        - auth
+      summary: Revoke an accessible API key
+      description: Global and account keys can revoke keys they manage. Session keys cannot revoke keys.
+      parameters:
+        - $ref: '#/components/parameters/KeyIdPath'
+      responses:
+        '200':
+          description: API key revoked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericResponse'
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorForbidden'
+
   /app/login:
     get:
       operationId: appLogin
@@ -224,7 +587,10 @@ paths:
       tags:
         - device
       summary: Add a new device
-      description: Create a new device slot for multi-device management
+      description: |
+        Create a new device slot for multi-device management.
+        Account keys bind the device to their own account automatically.
+        Global keys must provide `account_id` in the request body.
       requestBody:
         content:
           application/json:
@@ -235,6 +601,11 @@ paths:
                   type: string
                   description: Optional custom device ID. If not provided, one will be generated.
                   example: 'my-custom-device-id'
+                account_id:
+                  type: string
+                  format: uuid
+                  description: Required when using a global API key. Ignored for account keys.
+                  example: '3fa85f64-5717-4562-b3fc-2c963f66afa6'
       responses:
         '200':
           description: OK
@@ -248,6 +619,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBadRequest'
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+        '403':
+          description: Forbidden or device limit reached
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorForbidden'
         '500':
           description: Internal Server Error
           content:
@@ -3186,6 +3569,8 @@ paths:
       description: |
         Receives webhook events from Chatwoot and sends messages to WhatsApp.
         Configure this URL in your Chatwoot inbox webhook settings.
+        This endpoint is public and does not require `X-API-Key`.
+      security: []
       requestBody:
         content:
           application/json:
@@ -3209,18 +3594,243 @@ components:
       in: header
       required: false
       description: |
-        Device identifier for multi-device support. Required when multiple devices are registered.
-        If only one device is registered, it will be used as the default.
+        Device identifier for multi-device support.
+        Required for account and global keys on device-scoped routes.
+        Optional for session keys (`gowa_ses_...`); the device is inferred from the API key.
         Can also be provided as `device_id` query parameter.
       schema:
         type: string
         example: 'my-device-id'
+    AccountIdPath:
+      name: account_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Account ID
+    DeviceIdPath:
+      name: device_id
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Device ID
+    KeyIdPath:
+      name: key_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: API key ID
 
   securitySchemes:
-    basicAuth:
-      type: http
-      scheme: basic
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: |
+        API key for authentication.
+        Supported prefixes: `gowa_glb_` (global), `gowa_acc_` (account), `gowa_ses_` (session/device).
   schemas:
+    CreateAccountRequest:
+      type: object
+      required:
+        - name
+        - slug
+      properties:
+        name:
+          type: string
+          example: Acme Corp
+        slug:
+          type: string
+          example: acme
+        max_devices:
+          type: integer
+          minimum: 1
+          default: 5
+          example: 5
+    UpdateAccountRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Acme Corp Updated
+        max_devices:
+          type: integer
+          minimum: 1
+          example: 10
+        status:
+          type: string
+          enum:
+            - active
+            - suspended
+          example: active
+    CreateAPIKeyRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Human-readable label for the key
+          example: production-backend
+        expires_at:
+          type: string
+          format: date-time
+          description: Optional RFC3339 expiration timestamp
+          example: '2026-12-31T23:59:59Z'
+    Account:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        max_devices:
+          type: integer
+        status:
+          type: string
+          enum:
+            - active
+            - suspended
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    APIKeyMetadata:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        key_type:
+          type: string
+          enum:
+            - global
+            - account
+            - session
+        key_prefix:
+          type: string
+          description: Lookup prefix; full secret is never returned after creation
+          example: gowa_acc_AbCdEfGhIjKlMnOp
+        name:
+          type: string
+        account_id:
+          type: string
+          format: uuid
+          nullable: true
+        device_id:
+          type: string
+          nullable: true
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    AccountResponse:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        message:
+          type: string
+        results:
+          $ref: '#/components/schemas/Account'
+    AccountListResponse:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        message:
+          type: string
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Account'
+    AuthProfileResponse:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        message:
+          type: string
+        results:
+          type: object
+          properties:
+            key_id:
+              type: string
+              format: uuid
+            key_type:
+              type: string
+              enum:
+                - global
+                - account
+                - session
+            account_id:
+              type: string
+              format: uuid
+              nullable: true
+            device_id:
+              type: string
+              nullable: true
+            account:
+              $ref: '#/components/schemas/Account'
+    APIKeyListResponse:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        message:
+          type: string
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/APIKeyMetadata'
+    CreateAPIKeyResponse:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SUCCESS
+        message:
+          type: string
+        results:
+          type: object
+          properties:
+            key:
+              $ref: '#/components/schemas/APIKeyMetadata'
+            api_key:
+              type: string
+              description: Plaintext API key. Returned only once at creation time.
+              example: gowa_acc_AbCdEfGhIjKlMnOpQrStUvWxYz1234567890
+    ErrorForbidden:
+      type: object
+      properties:
+        code:
+          type: string
+          example: FORBIDDEN
+        message:
+          type: string
+          example: forbidden
+        results:
+          type: object
+          nullable: true
+          example: null
     CreateGroupResponse:
       type: object
       properties:
@@ -3818,12 +4428,10 @@ components:
       properties:
         code:
           type: string
-          example: 401
-          description: 'HTTP Status Code'
+          example: API_KEY_REQUIRED
         message:
           type: string
-          example: Unauthorized access
-          description: 'Detail error message'
+          example: missing X-API-Key header
         results:
           type: object
           example: null

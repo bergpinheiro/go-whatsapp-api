@@ -3,7 +3,6 @@ package cmd
 import (
 	"fmt"
 	"net/http"
-	"strings"
 
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/config"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/infrastructure/whatsapp"
@@ -13,7 +12,6 @@ import (
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/ui/websocket"
 	"github.com/dustin/go-humanize"
 	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/basicauth"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/filesystem"
 	"github.com/gofiber/fiber/v2/middleware/logger"
@@ -35,9 +33,6 @@ func init() {
 }
 func restServer(_ *cobra.Command, _ []string) {
 	engine := html.NewFileSystem(http.FS(EmbedIndex), ".html")
-	engine.AddFunc("isEnableBasicAuth", func(token any) bool {
-		return token != nil
-	})
 	fiberConfig := fiber.Config{
 		Views:                   engine,
 		EnableTrustedProxyCheck: true,
@@ -67,21 +62,18 @@ func restServer(_ *cobra.Command, _ []string) {
 
 	app.Use(middleware.Recovery())
 	app.Use(middleware.RequestTimeout(middleware.DefaultRequestTimeout))
-	app.Use(middleware.BasicAuth())
 	if config.AppDebug {
 		app.Use(logger.New())
 	}
 	app.Use(cors.New(cors.Config{
 		AllowOrigins: "*",
-		AllowHeaders: "Origin, Content-Type, Accept",
+		AllowHeaders: "Origin, Content-Type, Accept, X-API-Key, X-Device-Id",
 	}))
 
 	// Device manager - needed for chatwoot webhook and health check
 	dm := whatsapp.GetDeviceManager()
 
 	// Health check endpoint (public, no auth)
-	// Registered at root path (ignoring AppBasePath) to ensure fixed availability
-	// for infrastructure health probes (Kubernetes liveness/readiness, Docker healthcheck, etc.)
 	app.Get("/health", func(c *fiber.Ctx) error {
 		if dm != nil && dm.IsHealthy() {
 			return c.SendString("OK")
@@ -89,8 +81,7 @@ func restServer(_ *cobra.Command, _ []string) {
 		return c.Status(http.StatusServiceUnavailable).SendString("Service Unavailable")
 	})
 
-	// Chatwoot webhook - registered BEFORE basic auth middleware
-	// This allows Chatwoot to send webhooks without authentication
+	// Chatwoot webhook - public endpoint
 	if config.ChatwootEnabled {
 		chatwootHandler := rest.NewChatwootHandler(appUsecase, sendUsecase, dm, chatStorageRepo)
 		webhookPath := "/chatwoot/webhook"
@@ -100,26 +91,14 @@ func restServer(_ *cobra.Command, _ []string) {
 		app.Post(webhookPath, chatwootHandler.HandleWebhook)
 	}
 
-	if len(config.AppBasicAuthCredential) > 0 {
-		account := make(map[string]string)
-		for _, basicAuth := range config.AppBasicAuthCredential {
-			ba := strings.Split(basicAuth, ":")
-			if len(ba) != 2 {
-				logrus.Fatalln("Basic auth is not valid, please this following format <user>:<secret>")
-			}
-			account[ba[0]] = ba[1]
-		}
-
-		app.Use(basicauth.New(basicauth.Config{
-			Users: account,
-		}))
-	}
-
 	// Create base path group or use app directly
 	var apiGroup fiber.Router = app
 	if config.AppBasePath != "" {
 		apiGroup = app.Group(config.AppBasePath)
 	}
+
+	apiGroup.Use(middleware.ApiKeyAuth(authUsecase))
+	apiGroup.Use(middleware.AuthzDevice(authUsecase))
 
 	registerDeviceScopedRoutes := func(r fiber.Router) {
 		rest.InitRestApp(r, appUsecase)
@@ -132,6 +111,9 @@ func restServer(_ *cobra.Command, _ []string) {
 		websocket.RegisterRoutes(r, appUsecase)
 	}
 
+	rest.InitRestAdmin(apiGroup, authUsecase)
+	rest.InitRestMe(apiGroup, authUsecase)
+
 	// Device management routes (no device_id required)
 	rest.InitRestDevice(apiGroup, deviceUsecase)
 
@@ -139,7 +121,7 @@ func restServer(_ *cobra.Command, _ []string) {
 	headerDeviceGroup := apiGroup.Group("", middleware.DeviceMiddleware(dm))
 	registerDeviceScopedRoutes(headerDeviceGroup)
 
-	// Chatwoot sync routes - require authentication (webhook is registered earlier without auth)
+	// Chatwoot sync routes
 	if config.ChatwootEnabled {
 		chatwootHandler := rest.NewChatwootHandler(appUsecase, sendUsecase, dm, chatStorageRepo)
 		apiGroup.Post("/chatwoot/sync", chatwootHandler.SyncHistory)
@@ -148,24 +130,18 @@ func restServer(_ *cobra.Command, _ []string) {
 
 	apiGroup.Get("/", func(c *fiber.Ctx) error {
 		return c.Render("views/index", fiber.Map{
-			"AppHost":        fmt.Sprintf("%s://%s", c.Protocol(), c.Hostname()),
-			"AppVersion":     config.AppVersion,
-			"AppBasePath":    config.AppBasePath,
-			"BasicAuthToken": c.UserContext().Value(middleware.AuthorizationValue("BASIC_AUTH")),
-			"MaxFileSize":    humanize.Bytes(uint64(config.WhatsappSettingMaxFileSize)),
-			"MaxVideoSize":   humanize.Bytes(uint64(config.WhatsappSettingMaxVideoSize)),
+			"AppHost":      fmt.Sprintf("%s://%s", c.Protocol(), c.Hostname()),
+			"AppVersion":   config.AppVersion,
+			"AppBasePath":  config.AppBasePath,
+			"MaxFileSize":  humanize.Bytes(uint64(config.WhatsappSettingMaxFileSize)),
+			"MaxVideoSize": humanize.Bytes(uint64(config.WhatsappSettingMaxVideoSize)),
 		})
 	})
 
 	go websocket.RunHub()
 
-	// Set auto reconnect to whatsapp server after booting
 	go helpers.SetAutoConnectAfterBooting(appUsecase)
-
-	// Set auto reconnect checking with a guaranteed client instance
 	startAutoReconnectCheckerIfClientAvailable()
-
-	// Set daily presence pulse scheduler when enabled
 	startPresencePulseSchedulerIfEnabled()
 
 	if err := app.Listen(config.AppHost + ":" + config.AppPort); err != nil {

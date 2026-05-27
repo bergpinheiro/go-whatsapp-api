@@ -1,0 +1,76 @@
+package middleware
+
+import (
+	"strings"
+
+	"github.com/aldinokemal/go-whatsapp-web-multidevice/config"
+	domainAuth "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/auth"
+	"github.com/aldinokemal/go-whatsapp-web-multidevice/pkg/utils"
+	"github.com/gofiber/fiber/v2"
+)
+
+func ApiKeyAuth(authService domainAuth.IAuthUsecase) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		if !config.AppRequireAuth || isPublicPath(c.Path()) {
+			return c.Next()
+		}
+
+		apiKey := strings.TrimSpace(c.Get(domainAuth.APIKeyHeader))
+		if apiKey == "" {
+			return c.Status(fiber.StatusUnauthorized).JSON(utils.ResponseData{
+				Status:  fiber.StatusUnauthorized,
+				Code:    "API_KEY_REQUIRED",
+				Message: "missing X-API-Key header",
+			})
+		}
+
+		authCtx, err := authService.ValidateAPIKey(c.UserContext(), apiKey)
+		if err != nil {
+			return c.Status(fiber.StatusUnauthorized).JSON(utils.ResponseData{
+				Status:  fiber.StatusUnauthorized,
+				Code:    "AUTHENTICATION_ERROR",
+				Message: err.Error(),
+			})
+		}
+
+		c.SetUserContext(domainAuth.WithAuthContext(c.UserContext(), authCtx))
+		return c.Next()
+	}
+}
+
+func isPublicPath(path string) bool {
+	path = strings.TrimSpace(path)
+	if path == "" || path == "/" {
+		return true
+	}
+	if path == "/health" {
+		return true
+	}
+
+	base := strings.TrimRight(config.AppBasePath, "/")
+	if base != "" {
+		if path == base || path == base+"/" {
+			return true
+		}
+		if strings.HasPrefix(path, base+"/statics/") ||
+			strings.HasPrefix(path, base+"/components/") ||
+			strings.HasPrefix(path, base+"/assets/") {
+			return true
+		}
+		if path == base+"/chatwoot/webhook" {
+			return true
+		}
+		return false
+	}
+
+	if strings.HasPrefix(path, "/statics/") ||
+		strings.HasPrefix(path, "/components/") ||
+		strings.HasPrefix(path, "/assets/") {
+		return true
+	}
+	if path == "/chatwoot/webhook" {
+		return true
+	}
+
+	return false
+}
