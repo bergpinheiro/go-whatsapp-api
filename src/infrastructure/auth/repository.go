@@ -300,9 +300,28 @@ func (r *Repository) UpsertGlobalKeyFromEnv(ctx context.Context, prefix, keyHash
 		if existingHash == keyHash {
 			return nil
 		}
-		if err := r.RevokeAPIKey(ctx, existing.ID); err != nil {
-			return err
-		}
+		_, err := r.db.ExecContext(ctx, r.q(`
+			UPDATE api_keys
+			SET key_hash = ?, revoked_at = NULL, name = ?, key_type = ?
+			WHERE id = ?
+		`), keyHash, name, domainAuth.KeyTypeGlobal, existing.ID)
+		return err
+	}
+
+	var existingID string
+	err = r.db.QueryRowContext(ctx, r.q(`
+		SELECT id FROM api_keys WHERE key_prefix = ?
+	`), prefix).Scan(&existingID)
+	if err == nil {
+		_, err = r.db.ExecContext(ctx, r.q(`
+			UPDATE api_keys
+			SET key_hash = ?, revoked_at = NULL, name = ?, key_type = ?
+			WHERE id = ?
+		`), keyHash, name, domainAuth.KeyTypeGlobal, existingID)
+		return err
+	}
+	if err != sql.ErrNoRows {
+		return err
 	}
 
 	key := &domainAuth.APIKey{
