@@ -97,6 +97,8 @@ func MarkChatAsRead(
 		logrus.WithError(appErr).WithField("chat_jid", chatJID.String()).Warn("failed to sync mark-chat-as-read app state")
 	}
 
+	whatsapp.TouchPresenceActivityForClient(ctx, deviceStorageID(ctx), client)
+
 	return markedCount, nil
 }
 

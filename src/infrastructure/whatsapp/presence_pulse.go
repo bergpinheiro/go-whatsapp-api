@@ -143,6 +143,11 @@ func (s *presencePulseScheduler) startPulseIfDue(ctx context.Context, device pre
 		return false
 	}
 
+	settings := resolveRuntimeDeviceSettings(ctx, device.id)
+	if settings.PresenceMode != "pulse" && !settings.PresencePulseEnabled {
+		return false
+	}
+
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -38,9 +38,13 @@ func DefaultDeviceSettings(deviceID string) domainDevice.DeviceSettings {
 		})
 	}
 
-	presenceMode := "activity"
-	if config.WhatsappPresencePulseEnabled {
-		presenceMode = "pulse"
+	presenceMode := config.WhatsappPresenceMode
+	if presenceMode == "" {
+		if config.WhatsappPresencePulseEnabled {
+			presenceMode = "pulse"
+		} else {
+			presenceMode = "activity"
+		}
 	}
 
 	return domainDevice.DeviceSettings{
@@ -54,8 +58,8 @@ func DefaultDeviceSettings(deviceID string) domainDevice.DeviceSettings {
 
 		PresenceMode:             presenceMode,
 		PresenceOnConnect:        config.WhatsappPresenceOnConnect,
-		PresenceActivityEnabled:  true,
-		PresenceIdleSeconds:      30,
+		PresenceActivityEnabled:  config.WhatsappPresenceActivityEnabled,
+		PresenceIdleSeconds:      config.WhatsappPresenceIdleSeconds,
 		PresencePulseEnabled:     config.WhatsappPresencePulseEnabled,
 		PresencePulseIntervalSec: int(config.WhatsappPresencePulseInterval / time.Second),
 		PresencePulseDurationSec: int(config.WhatsappPresencePulseDuration / time.Second),

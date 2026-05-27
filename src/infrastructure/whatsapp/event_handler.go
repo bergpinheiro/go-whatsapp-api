@@ -134,11 +134,15 @@ func sendConfiguredPresence(ctx context.Context, client *whatsmeow.Client) {
 	}
 }
 
-func handleAppStateSyncComplete(_ context.Context, client *whatsmeow.Client, evt *events.AppStateSyncComplete) {
+func handleAppStateSyncComplete(ctx context.Context, client *whatsmeow.Client, evt *events.AppStateSyncComplete) {
 	if client == nil {
 		return
 	}
 	if len(client.Store.PushName) > 0 && evt.Name == appstate.WAPatchCriticalBlock {
+		if inst, ok := DeviceFromContext(ctx); ok && inst != nil {
+			GetPresenceCoordinator().HandleConnect(context.Background(), deviceIDFromInstance(inst), client)
+			return
+		}
 		sendConfiguredPresence(context.Background(), client)
 	}
 }
@@ -206,8 +210,11 @@ func handleConnectionEvents(_ context.Context, client *whatsmeow.Client, instanc
 	}
 
 	// Send configured presence when connecting and when the pushname is changed.
-	// This makes sure that outgoing messages always have the right pushname.
-	sendConfiguredPresence(context.Background(), client)
+	if instance != nil {
+		GetPresenceCoordinator().HandleConnect(context.Background(), deviceIDFromInstance(instance), client)
+	} else {
+		sendConfiguredPresence(context.Background(), client)
+	}
 }
 
 func handleStreamReplaced(_ context.Context) {

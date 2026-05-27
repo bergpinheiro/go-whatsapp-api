@@ -1,0 +1,175 @@
+package whatsapp
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	domainDevice "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/device"
+	"github.com/sirupsen/logrus"
+	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/types"
+)
+
+// DeviceSettingsProvider resolves effective settings for a device at runtime.
+type DeviceSettingsProvider interface {
+	ResolveSettings(ctx context.Context, deviceID string) *domainDevice.DeviceSettings
+}
+
+var globalDeviceSettingsProvider DeviceSettingsProvider
+
+func SetDeviceSettingsProvider(provider DeviceSettingsProvider) {
+	globalDeviceSettingsProvider = provider
+}
+
+func resolveRuntimeDeviceSettings(ctx context.Context, deviceID string) *domainDevice.DeviceSettings {
+	if globalDeviceSettingsProvider != nil {
+		if settings := globalDeviceSettingsProvider.ResolveSettings(ctx, deviceID); settings != nil {
+			return settings
+		}
+	}
+	defaults := domainDevice.DeviceSettings{
+		PresenceMode:            "activity",
+		PresenceOnConnect:       "none",
+		PresenceActivityEnabled: true,
+		PresenceIdleSeconds:     30,
+	}
+	return &defaults
+}
+
+type presenceDeviceState struct {
+	idleTimer *time.Timer
+}
+
+type PresenceCoordinator struct {
+	mu      sync.Mutex
+	devices map[string]*presenceDeviceState
+}
+
+var globalPresenceCoordinator = NewPresenceCoordinator()
+
+func GetPresenceCoordinator() *PresenceCoordinator {
+	return globalPresenceCoordinator
+}
+
+func NewPresenceCoordinator() *PresenceCoordinator {
+	return &PresenceCoordinator{
+		devices: make(map[string]*presenceDeviceState),
+	}
+}
+
+func (c *PresenceCoordinator) TouchActivity(ctx context.Context, deviceID string, client *whatsmeow.Client) {
+	if c == nil || deviceID == "" || !presenceClientReady(client) {
+		return
+	}
+
+	settings := resolveRuntimeDeviceSettings(ctx, deviceID)
+	if !presenceActivityEnabled(settings) {
+		return
+	}
+
+	if err := client.SendPresence(ctx, types.PresenceAvailable); err != nil {
+		logrus.WithError(err).WithField("device_id", deviceID).Warn("[PRESENCE] failed to mark available on activity")
+		return
+	}
+
+	idle := time.Duration(settings.PresenceIdleSeconds) * time.Second
+	if idle <= 0 {
+		idle = 30 * time.Second
+	}
+	c.resetIdleTimer(deviceID, client, idle)
+}
+
+func (c *PresenceCoordinator) HandleConnect(ctx context.Context, deviceID string, client *whatsmeow.Client) {
+	if c == nil || deviceID == "" || !presenceClientReady(client) {
+		return
+	}
+
+	settings := resolveRuntimeDeviceSettings(ctx, deviceID)
+	switch settings.PresenceMode {
+	case "none":
+		return
+	case "pulse":
+		return
+	case "connect":
+		sendPresenceOnConnect(ctx, client, settings.PresenceOnConnect)
+	case "activity":
+		if settings.PresenceActivityEnabled {
+			sendPresenceOnConnect(ctx, client, "unavailable")
+		}
+	default:
+		if presenceActivityEnabled(settings) {
+			sendPresenceOnConnect(ctx, client, "unavailable")
+		}
+	}
+}
+
+func (c *PresenceCoordinator) resetIdleTimer(deviceID string, client *whatsmeow.Client, idle time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	state, ok := c.devices[deviceID]
+	if !ok {
+		state = &presenceDeviceState{}
+		c.devices[deviceID] = state
+	}
+	if state.idleTimer != nil {
+		state.idleTimer.Stop()
+	}
+
+	deviceIDCopy := deviceID
+	state.idleTimer = time.AfterFunc(idle, func() {
+		if !presenceClientReady(client) {
+			return
+		}
+		if err := client.SendPresence(context.Background(), types.PresenceUnavailable); err != nil {
+			logrus.WithError(err).WithField("device_id", deviceIDCopy).Warn("[PRESENCE] failed to mark unavailable after idle")
+		}
+	})
+}
+
+func sendPresenceOnConnect(ctx context.Context, client *whatsmeow.Client, configured string) {
+	switch configured {
+	case "available":
+		_ = client.SendPresence(ctx, types.PresenceAvailable)
+	case "unavailable":
+		_ = client.SendPresence(ctx, types.PresenceUnavailable)
+	case "none", "":
+		return
+	}
+}
+
+func presenceActivityEnabled(settings *domainDevice.DeviceSettings) bool {
+	if settings == nil {
+		return true
+	}
+	if settings.PresenceMode == "activity" || settings.PresenceMode == "" {
+		return settings.PresenceActivityEnabled
+	}
+	return false
+}
+
+func presenceClientReady(client *whatsmeow.Client) bool {
+	return client != nil && client.IsConnected() && client.IsLoggedIn()
+}
+
+func deviceIDFromInstance(instance *DeviceInstance) string {
+	if instance == nil {
+		return ""
+	}
+	if jid := instance.JID(); jid != "" {
+		return jid
+	}
+	return instance.ID()
+}
+
+func TouchPresenceActivity(ctx context.Context, instance *DeviceInstance) {
+	if instance == nil {
+		return
+	}
+	GetPresenceCoordinator().TouchActivity(ctx, deviceIDFromInstance(instance), instance.GetClient())
+}
+
+func TouchPresenceActivityForClient(ctx context.Context, deviceID string, client *whatsmeow.Client) {
+	GetPresenceCoordinator().TouchActivity(ctx, deviceID, client)
+}

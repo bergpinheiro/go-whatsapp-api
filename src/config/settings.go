@@ -48,8 +48,11 @@ var (
 	WhatsappTypeGroup                          = "@g.us"
 	WhatsappTypeLid                            = "@lid"
 	WhatsappAccountValidation                  = true
-	WhatsappPresenceOnConnect                  = "unavailable" // Presence to send on connect: "available", "unavailable", or "none"
-	WhatsappPresencePulseEnabled               = true          // Periodically pulse presence available, then unavailable
+	WhatsappPresenceOnConnect                  = "none" // Presence to send on connect: "available", "unavailable", or "none"
+	WhatsappPresenceMode                       = "activity"
+	WhatsappPresenceActivityEnabled            = true
+	WhatsappPresenceIdleSeconds                = 30
+	WhatsappPresencePulseEnabled               = false         // Legacy periodic pulse; prefer activity mode
 	WhatsappPresencePulseInterval              = 24 * time.Hour
 	WhatsappPresencePulseDuration              = 5 * time.Minute
 

@@ -159,6 +159,17 @@ func initEnvConfig() {
 	if envPresenceOnConnect := viper.GetString("whatsapp_presence_on_connect"); envPresenceOnConnect != "" {
 		config.WhatsappPresenceOnConnect = envPresenceOnConnect
 	}
+	if envPresenceMode := viper.GetString("whatsapp_presence_mode"); envPresenceMode != "" {
+		config.WhatsappPresenceMode = envPresenceMode
+	}
+	if viper.IsSet("whatsapp_presence_activity_enabled") {
+		config.WhatsappPresenceActivityEnabled = viper.GetBool("whatsapp_presence_activity_enabled")
+	}
+	if viper.IsSet("whatsapp_presence_idle_seconds") {
+		if idle := viper.GetInt("whatsapp_presence_idle_seconds"); idle >= 0 {
+			config.WhatsappPresenceIdleSeconds = idle
+		}
+	}
 	if viper.IsSet("whatsapp_presence_pulse_enabled") {
 		config.WhatsappPresencePulseEnabled = viper.GetBool("whatsapp_presence_pulse_enabled")
 	}
@@ -464,6 +475,7 @@ func initApp() {
 	newsletterUsecase = usecase.NewNewsletterService()
 	deviceUsecase = usecase.NewDeviceService(dm, authUsecase)
 	deviceSettingsUsecase = usecase.NewDeviceSettingsService(authRepo, authUsecase)
+	whatsapp.SetDeviceSettingsProvider(whatsapp.NewDeviceSettingsProvider(deviceSettingsUsecase))
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.

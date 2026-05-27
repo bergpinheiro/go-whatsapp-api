@@ -6,6 +6,7 @@ import (
 
 	domainDevice "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/device"
 	domainSend "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/send"
+	"github.com/aldinokemal/go-whatsapp-web-multidevice/infrastructure/whatsapp"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/pkg/utils"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/types"
@@ -81,5 +82,9 @@ func (service serviceSend) prepareOutgoingSend(ctx context.Context, client *what
 	if err := service.maybeMarkChatReadBeforeSend(ctx, client, request); err != nil {
 		return err
 	}
-	return service.maybeComposingBeforeSend(ctx, client, request)
+	if err := service.maybeComposingBeforeSend(ctx, client, request); err != nil {
+		return err
+	}
+	whatsapp.TouchPresenceActivityForClient(ctx, deviceStorageID(ctx), client)
+	return nil
 }
