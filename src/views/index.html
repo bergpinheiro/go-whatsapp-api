@@ -43,14 +43,23 @@
         </h1>
     </div>
 
-    <div class="ui info message">
-        <div class="header">API Key</div>
-        <p>Protected routes require <code>X-API-Key</code>. Paste your global, account, or session key below.</p>
-        <div class="ui action input fluid">
-            <input id="apiKeyInput" type="password" placeholder="gowa_glb_... / gowa_acc_... / gowa_ses_...">
-            <button class="ui primary button" type="button" onclick="saveApiKeyFromInput()">Save</button>
-        </div>
+    <div class="ui horizontal divider">
+        Platform
     </div>
+
+    <auth-panel
+        @auth-updated="handleAuthUpdated"
+        @accounts-updated="handleAccountsUpdated">
+    </auth-panel>
+
+    <device-manager
+        ref="deviceManager"
+        ws-base-path="{{ .AppBasePath }}"
+        :auth-profile="authProfile"
+        :accounts="accounts"
+        @device-selected="handleDeviceSelected"
+        @devices-updated="handleDevicesUpdated">
+    </device-manager>
 
     <div class="ui info message" v-if="selectedDeviceId">
         <div class="header">
@@ -63,12 +72,8 @@
         </p>
     </div>
 
-    <device-manager 
-        ref="deviceManager"
-        ws-base-path="{{ .AppBasePath }}"
-        @device-selected="handleDeviceSelected"
-        @devices-updated="handleDevicesUpdated">
-    </device-manager>
+    <device-settings :device-id="selectedDeviceId"></device-settings>
+    <session-key-manager :device-id="selectedDeviceId" :auth-profile="authProfile"></session-key-manager>
 
     <div class="ui horizontal divider">
         App
@@ -223,18 +228,6 @@
 
     window.applyApiKeyHeader(localStorage.getItem(API_KEY_STORAGE) || '');
 
-    window.saveApiKeyFromInput = () => {
-        const input = document.getElementById('apiKeyInput');
-        window.applyApiKeyHeader(input ? input.value : '');
-        showSuccessInfo('API key saved for this browser session');
-    };
-
-    document.addEventListener('DOMContentLoaded', () => {
-        const input = document.getElementById('apiKeyInput');
-        if (input) {
-            input.value = localStorage.getItem(API_KEY_STORAGE) || '';
-        }
-    });
 </script>
 <script type="module">
     import AppLogin from "{{ .AppBasePath }}/components/AppLogin.js";
@@ -284,6 +277,9 @@
     import ChatList from "{{ .AppBasePath }}/components/ChatList.js";
     import ChatMessages from "{{ .AppBasePath }}/components/ChatMessages.js";
     import DeviceManager from "{{ .AppBasePath }}/components/DeviceManager.js";
+    import AuthPanel from "{{ .AppBasePath }}/components/AuthPanel.js";
+    import DeviceSettings from "{{ .AppBasePath }}/components/DeviceSettings.js";
+    import SessionKeyManager from "{{ .AppBasePath }}/components/SessionKeyManager.js";
 
     const showErrorInfo = (message) => {
         $('body').toast({
@@ -313,7 +309,7 @@
             NewsletterList,
             AccountAvatar, AccountUserInfo, AccountPrivacy, AccountChangeAvatar, AccountContact, AccountChangePushName, AccountUserCheck, AccountBusinessProfile,
             ChatPinManager, ChatDisappearingManager, ChatList, ChatMessages,
-            DeviceManager
+            DeviceManager, AuthPanel, DeviceSettings, SessionKeyManager
         },
         delimiters: ['[[', ']]'],
         data() {
@@ -322,6 +318,8 @@
                 connected_devices: null,
                 deviceList: [],
                 selectedDeviceId: '',
+                authProfile: null,
+                accounts: [],
             }
         },
         computed: {
@@ -352,6 +350,15 @@
                 const deviceQuery = encodeURIComponent(this.selectedDeviceId);
                 const pathPrefix = basePath || '';
                 return `${protocol}${location.host}${pathPrefix}/ws?device_id=${deviceQuery}`;
+            },
+            handleAuthUpdated(profile) {
+                this.authProfile = profile;
+                if (this.$refs.deviceManager) {
+                    this.$refs.deviceManager.refresh();
+                }
+            },
+            handleAccountsUpdated(accounts) {
+                this.accounts = accounts || [];
             },
             handleReloadDevice() {
                 if (this.$refs.deviceManager) {

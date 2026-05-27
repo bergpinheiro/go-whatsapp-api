@@ -115,6 +115,28 @@ body {
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
 }
 
+/* Platform dashboard */
+.platform-panel .ui.segment {
+    margin-bottom: 1em;
+}
+
+.device-settings-accordion .ui.labels .label {
+    cursor: pointer;
+    margin-bottom: 0.35em;
+}
+
+.device-settings-accordion .content {
+    padding-top: 0.5em !important;
+}
+
+.ui.form select.ui.dropdown {
+    width: 100%;
+    padding: 0.65em 1em;
+    border: 1px solid rgba(34, 36, 38, 0.15);
+    border-radius: 0.28571429rem;
+    background: #fff;
+}
+
 .main-header .title-container span {
     flex: 1;
     text-align: center;
