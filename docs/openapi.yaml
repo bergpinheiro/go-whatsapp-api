@@ -275,6 +275,49 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorForbidden'
 
+  /admin/chat-storage/purge:
+    post:
+      operationId: adminPurgeChatStorage
+      tags:
+        - admin
+      summary: Purge chat storage history
+      description: |
+        Deletes stored messages older than the given retention window.
+        Requires a global API key. When `days` is omitted, uses device `history_retention_days`
+        (if per-device retention is enabled) or `CHAT_STORAGE_RETENTION_DAYS`.
+        Empty `device_id` purges all devices.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurgeChatStorageRequest'
+      responses:
+        '200':
+          description: Chat storage purged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurgeChatStorageResponse'
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+        '403':
+          description: Global API key required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorForbidden'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBadRequest'
+
   /me:
     get:
       operationId: getAuthProfile
@@ -4766,6 +4809,48 @@ components:
             qr_link:
               type: string
               example: 'http://localhost:3000/statics/images/qrcode/scan-qr-b0b7bb43-9a22-455a-814f-5a225c743310.png'
+    PurgeChatStorageRequest:
+      type: object
+      properties:
+        device_id:
+          type: string
+          description: WhatsApp device storage ID. Omit to purge all devices.
+          example: '5511999999999@s.whatsapp.net'
+        days:
+          type: integer
+          minimum: 1
+          description: Delete messages older than this many days. Falls back to configured retention when omitted.
+          example: 30
+    PurgeChatStorageResult:
+      type: object
+      properties:
+        device_id:
+          type: string
+          example: '5511999999999@s.whatsapp.net'
+        days:
+          type: integer
+          example: 30
+        cutoff:
+          type: string
+          format: date-time
+        deleted_count:
+          type: integer
+          format: int64
+          example: 128
+    PurgeChatStorageResponse:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 200
+        code:
+          type: string
+          example: SUCCESS
+        message:
+          type: string
+          example: Chat storage purged
+        results:
+          $ref: '#/components/schemas/PurgeChatStorageResult'
     GenericResponse:
       type: object
       properties:

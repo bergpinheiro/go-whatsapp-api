@@ -59,8 +59,9 @@ var (
 	messageUsecase    domainMessage.IMessageUsecase
 	groupUsecase      domainGroup.IGroupUsecase
 	newsletterUsecase domainNewsletter.INewsletterUsecase
-	deviceUsecase     domainDevice.IDeviceUsecase
-	deviceSettingsUsecase domainDevice.IDeviceSettingsUsecase
+	deviceUsecase           domainDevice.IDeviceUsecase
+	deviceSettingsUsecase   domainDevice.IDeviceSettingsUsecase
+	chatRetentionUsecase    domainChatStorage.IChatRetentionUsecase
 )
 
 // rootCmd represents the base command when called without any subcommands
@@ -478,6 +479,9 @@ func initApp() {
 	}
 
 	// Usecase
+	deviceSettingsUsecase = usecase.NewDeviceSettingsService(authRepo, authUsecase)
+	whatsapp.SetDeviceSettingsProvider(whatsapp.NewDeviceSettingsProvider(deviceSettingsUsecase))
+
 	appUsecase = usecase.NewAppService(chatStorageRepo, dm)
 	chatUsecase = usecase.NewChatService(chatStorageRepo)
 	sendUsecase = usecase.NewSendService(appUsecase, chatStorageRepo, deviceSettingsUsecase)
@@ -486,8 +490,7 @@ func initApp() {
 	groupUsecase = usecase.NewGroupService()
 	newsletterUsecase = usecase.NewNewsletterService()
 	deviceUsecase = usecase.NewDeviceService(dm, authUsecase)
-	deviceSettingsUsecase = usecase.NewDeviceSettingsService(authRepo, authUsecase)
-	whatsapp.SetDeviceSettingsProvider(whatsapp.NewDeviceSettingsProvider(deviceSettingsUsecase))
+	chatRetentionUsecase = usecase.NewChatRetentionService(chatStorageRepo, authUsecase, deviceSettingsUsecase)
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.

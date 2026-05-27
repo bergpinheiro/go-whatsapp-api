@@ -112,7 +112,7 @@ func restServer(_ *cobra.Command, _ []string) {
 		websocket.RegisterRoutes(r, appUsecase)
 	}
 
-	rest.InitRestAdmin(apiGroup, authUsecase)
+	rest.InitRestAdmin(apiGroup, authUsecase, chatRetentionUsecase)
 	rest.InitRestMe(apiGroup, authUsecase)
 	rest.InitRestDeviceSettings(apiGroup, deviceSettingsUsecase)
 

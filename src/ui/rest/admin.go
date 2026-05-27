@@ -5,16 +5,18 @@ import (
 
 	domainAccount "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/account"
 	domainAuth "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/auth"
+	domainChatStorage "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/chatstorage"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/pkg/utils"
 	"github.com/gofiber/fiber/v2"
 )
 
 type Admin struct {
-	Auth domainAuth.IAuthUsecase
+	Auth          domainAuth.IAuthUsecase
+	ChatRetention domainChatStorage.IChatRetentionUsecase
 }
 
-func InitRestAdmin(app fiber.Router, auth domainAuth.IAuthUsecase) Admin {
-	handler := Admin{Auth: auth}
+func InitRestAdmin(app fiber.Router, auth domainAuth.IAuthUsecase, chatRetention domainChatStorage.IChatRetentionUsecase) Admin {
+	handler := Admin{Auth: auth, ChatRetention: chatRetention}
 
 	app.Post("/admin/accounts", handler.CreateAccount)
 	app.Get("/admin/accounts", handler.ListAccounts)
@@ -22,8 +24,32 @@ func InitRestAdmin(app fiber.Router, auth domainAuth.IAuthUsecase) Admin {
 	app.Patch("/admin/accounts/:account_id", handler.UpdateAccount)
 	app.Post("/admin/accounts/:account_id/keys", handler.CreateAccountKey)
 	app.Delete("/admin/keys/:key_id", handler.RevokeKey)
+	app.Post("/admin/chat-storage/purge", handler.PurgeChatStorage)
 
 	return handler
+}
+
+func (h *Admin) PurgeChatStorage(c *fiber.Ctx) error {
+	if h.ChatRetention == nil {
+		return utils.ResponseError(c, "chat storage is not configured")
+	}
+
+	var req domainChatStorage.PurgeChatStorageRequest
+	if err := c.BodyParser(&req); err != nil {
+		return utils.ResponseError(c, "invalid request body")
+	}
+
+	result, err := h.ChatRetention.PurgeChatStorage(c.UserContext(), req)
+	if err != nil {
+		return mapAuthError(c, err)
+	}
+
+	return c.JSON(utils.ResponseData{
+		Status:  200,
+		Code:    "SUCCESS",
+		Message: "Chat storage purged",
+		Results: result,
+	})
 }
 
 func (h *Admin) CreateAccount(c *fiber.Ctx) error {
