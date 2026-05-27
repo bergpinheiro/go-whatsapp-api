@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/config"
+	domainDevice "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/device"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/infrastructure/chatwoot"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/pkg/utils"
 	"github.com/sirupsen/logrus"
@@ -16,6 +17,7 @@ import (
 )
 
 var submitWebhookFn = submitWebhook
+var submitWebhookFnWithConfig = submitWebhookWithConfig
 
 // mutexShardCount is the number of mutex shards for contact synchronization.
 // Using a fixed array avoids memory growth from sync.Map while still providing
@@ -72,8 +74,19 @@ func getContactMutex(phone string) *sync.Mutex {
 // It only returns an error when all webhook deliveries fail. Partial failures are logged and suppressed so
 // successful targets still receive the event.
 func forwardPayloadToConfiguredWebhooks(ctx context.Context, payload map[string]any, eventName string) error {
-	webhookAllowed := len(config.WhatsappWebhookEvents) == 0 || isEventWhitelisted(eventName)
-	chatwootAllowed := config.ChatwootEnabled && shouldForwardEventToChatwoot(eventName) && isEventWhitelistedForChatwoot(eventName)
+	deviceID := deviceIDFromWebhookPayload(payload)
+	settings := resolveRuntimeDeviceSettings(ctx, deviceID)
+	targets := resolveDeviceWebhookTargets(settings)
+
+	webhookAllowed := false
+	for _, target := range targets {
+		if isEventAllowedForWebhook(eventName, target.Events) {
+			webhookAllowed = true
+			break
+		}
+	}
+
+	chatwootAllowed := shouldForwardEventToChatwootDevice(settings, eventName)
 
 	if !webhookAllowed && !chatwootAllowed {
 		logrus.Debugf("Skipping event %s - not allowed for webhooks or Chatwoot", eventName)
@@ -82,50 +95,64 @@ func forwardPayloadToConfiguredWebhooks(ctx context.Context, payload map[string]
 
 	var err error
 	if webhookAllowed {
-		err = forwardToWebhooks(ctx, payload, eventName)
+		err = forwardToDeviceWebhooks(ctx, payload, eventName, targets)
 	} else {
 		logrus.Debugf("Skipping event %s for configured webhooks, but allowing Chatwoot", eventName)
 	}
 
 	if chatwootAllowed {
-		go forwardToChatwoot(ctx, payload, eventName)
+		go forwardToChatwootDevice(ctx, payload, eventName, settings)
 	}
 
 	return err
 }
 
-func forwardToWebhooks(ctx context.Context, payload map[string]any, eventName string) error {
-	total := len(config.WhatsappWebhook)
-	logrus.Infof("Forwarding %s to %d configured webhook(s)", eventName, total)
-
-	if total == 0 {
+func forwardToDeviceWebhooks(ctx context.Context, payload map[string]any, eventName string, targets []domainDevice.DeviceWebhookConfig) error {
+	if len(targets) == 0 {
 		return nil
 	}
 
 	var (
 		failed    []string
 		successes int
+		attempts  int
 	)
-	for _, url := range config.WhatsappWebhook {
-		if err := submitWebhookFn(ctx, payload, url); err != nil {
-			failed = append(failed, fmt.Sprintf("%s: %v", url, err))
-			logrus.Warnf("Failed forwarding %s to %s: %v", eventName, url, err)
+
+	for _, target := range targets {
+		if !isEventAllowedForWebhook(eventName, target.Events) {
+			continue
+		}
+		attempts++
+		cfg := webhookDeliveryConfig{
+			Secret:             target.Secret,
+			InsecureSkipVerify: target.InsecureSkipVerify,
+		}
+		if err := submitWebhookFnWithConfig(ctx, payload, target.URL, cfg); err != nil {
+			failed = append(failed, fmt.Sprintf("%s: %v", target.URL, err))
+			logrus.Warnf("Failed forwarding %s to %s: %v", eventName, target.URL, err)
 			continue
 		}
 		successes++
 	}
 
+	logrus.Infof("Forwarding %s to %d webhook target(s)", eventName, attempts)
+
 	if len(failed) > 0 {
-		logrus.Warnf("Some webhook URLs failed for %s (succeeded: %d/%d): %s", eventName, successes, total, strings.Join(failed, "; "))
-		// Return error only if ALL webhooks failed
+		logrus.Warnf("Some webhook URLs failed for %s (succeeded: %d/%d): %s", eventName, successes, attempts, strings.Join(failed, "; "))
 		if successes == 0 {
-			return fmt.Errorf("all %d webhook(s) failed for %s", total, eventName)
+			return fmt.Errorf("all %d webhook(s) failed for %s", attempts, eventName)
 		}
-	} else {
-		logrus.Infof("%s forwarded to all webhook(s)", eventName)
+	} else if attempts > 0 {
+		logrus.Infof("%s forwarded to all webhook target(s)", eventName)
 	}
 
 	return nil
+}
+
+func forwardToWebhooks(ctx context.Context, payload map[string]any, eventName string) error {
+	deviceID := deviceIDFromWebhookPayload(payload)
+	settings := resolveRuntimeDeviceSettings(ctx, deviceID)
+	return forwardToDeviceWebhooks(ctx, payload, eventName, resolveDeviceWebhookTargets(settings))
 }
 
 // chatwootContactInfo holds extracted contact information for Chatwoot sync
@@ -431,9 +458,37 @@ func syncMessageToChatwoot(cw *chatwoot.Client, info *chatwootContactInfo, conte
 }
 
 func forwardToChatwoot(ctx context.Context, payload map[string]any, eventName string) {
+	forwardToChatwootWithClient(ctx, payload, eventName, chatwoot.GetDefaultClient())
+}
+
+func shouldForwardEventToChatwootDevice(settings *domainDevice.DeviceSettings, eventName string) bool {
+	if settings != nil && settings.Chatwoot.Enabled {
+		return shouldForwardEventToChatwoot(eventName)
+	}
+	return config.ChatwootEnabled && shouldForwardEventToChatwoot(eventName) && isEventWhitelistedForChatwoot(eventName)
+}
+
+func forwardToChatwootDevice(ctx context.Context, payload map[string]any, eventName string, settings *domainDevice.DeviceSettings) {
+	var cw *chatwoot.Client
+	if settings != nil && settings.Chatwoot.Enabled {
+		cw = chatwoot.NewClientFromConfig(
+			settings.Chatwoot.URL,
+			settings.Chatwoot.APIToken,
+			settings.Chatwoot.AccountID,
+			settings.Chatwoot.InboxID,
+		)
+	} else if config.ChatwootEnabled {
+		cw = chatwoot.GetDefaultClient()
+	}
+	if cw == nil {
+		return
+	}
+	forwardToChatwootWithClient(ctx, payload, eventName, cw)
+}
+
+func forwardToChatwootWithClient(ctx context.Context, payload map[string]any, eventName string, cw *chatwoot.Client) {
 	logrus.Infof("Chatwoot: Attempting to forward %s...", eventName)
-	cw := chatwoot.GetDefaultClient()
-	if !cw.IsConfigured() {
+	if cw == nil || !cw.IsConfigured() {
 		logrus.Warn("Chatwoot: Client is not configured (check CHATWOOT_* env vars)")
 		return
 	}

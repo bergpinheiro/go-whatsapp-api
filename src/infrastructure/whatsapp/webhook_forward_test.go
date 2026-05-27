@@ -18,11 +18,19 @@ func TestForwardPayloadToConfiguredWebhooks_NoWebhooksConfigured(t *testing.T) {
 	defer func() { config.WhatsappWebhook = originalWebhooks }()
 
 	originalSubmit := submitWebhookFn
+	originalSubmitWithConfig := submitWebhookFnWithConfig
 	submitWebhookFn = func(context.Context, map[string]any, string) error {
 		t.Fatal("submitWebhookFn should not be invoked when no webhooks are configured")
 		return nil
 	}
-	defer func() { submitWebhookFn = originalSubmit }()
+	submitWebhookFnWithConfig = func(context.Context, map[string]any, string, webhookDeliveryConfig) error {
+		t.Fatal("submitWebhookFnWithConfig should not be invoked when no webhooks are configured")
+		return nil
+	}
+	defer func() {
+		submitWebhookFn = originalSubmit
+		submitWebhookFnWithConfig = originalSubmitWithConfig
+	}()
 
 	if err := forwardPayloadToConfiguredWebhooks(ctx, payload, "test"); err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -38,15 +46,19 @@ func TestForwardPayloadToConfiguredWebhooks_PartialFailure(t *testing.T) {
 	defer func() { config.WhatsappWebhook = originalWebhooks }()
 
 	originalSubmit := submitWebhookFn
+	originalSubmitWithConfig := submitWebhookFnWithConfig
 	var attempts []string
-	submitWebhookFn = func(_ context.Context, _ map[string]any, url string) error {
+	submitWebhookFnWithConfig = func(_ context.Context, _ map[string]any, url string, _ webhookDeliveryConfig) error {
 		attempts = append(attempts, url)
 		if strings.Contains(url, "fail") {
 			return errors.New("boom")
 		}
 		return nil
 	}
-	defer func() { submitWebhookFn = originalSubmit }()
+	defer func() {
+		submitWebhookFn = originalSubmit
+		submitWebhookFnWithConfig = originalSubmitWithConfig
+	}()
 
 	if err := forwardPayloadToConfiguredWebhooks(ctx, payload, "test"); err != nil {
 		t.Fatalf("expected partial failure to return nil, got %v", err)
@@ -66,10 +78,14 @@ func TestForwardPayloadToConfiguredWebhooks_AllFail(t *testing.T) {
 	defer func() { config.WhatsappWebhook = originalWebhooks }()
 
 	originalSubmit := submitWebhookFn
-	submitWebhookFn = func(_ context.Context, _ map[string]any, url string) error {
+	originalSubmitWithConfig := submitWebhookFnWithConfig
+	submitWebhookFnWithConfig = func(_ context.Context, _ map[string]any, url string, _ webhookDeliveryConfig) error {
 		return errors.New("failure for " + url)
 	}
-	defer func() { submitWebhookFn = originalSubmit }()
+	defer func() {
+		submitWebhookFn = originalSubmit
+		submitWebhookFnWithConfig = originalSubmitWithConfig
+	}()
 
 	if err := forwardPayloadToConfiguredWebhooks(ctx, payload, "test"); err == nil {
 		t.Fatalf("expected error when all webhooks fail")
@@ -90,12 +106,10 @@ func TestForwardPayloadToConfiguredWebhooks_EventWhitelist_FilteredOut(t *testin
 	}()
 
 	called := false
-	originalSubmit := submitWebhookFn
-	submitWebhookFn = func(context.Context, map[string]any, string) error {
+	defer setSubmitWebhookMocks(t, func(context.Context, map[string]any, string, webhookDeliveryConfig) error {
 		called = true
 		return nil
-	}
-	defer func() { submitWebhookFn = originalSubmit }()
+	})()
 
 	if err := forwardPayloadToConfiguredWebhooks(ctx, payload, "message.ack"); err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -119,12 +133,10 @@ func TestForwardPayloadToConfiguredWebhooks_EventWhitelist_Allowed(t *testing.T)
 	}()
 
 	called := false
-	originalSubmit := submitWebhookFn
-	submitWebhookFn = func(context.Context, map[string]any, string) error {
+	defer setSubmitWebhookMocks(t, func(context.Context, map[string]any, string, webhookDeliveryConfig) error {
 		called = true
 		return nil
-	}
-	defer func() { submitWebhookFn = originalSubmit }()
+	})()
 
 	if err := forwardPayloadToConfiguredWebhooks(ctx, payload, "message"); err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -148,12 +160,10 @@ func TestForwardPayloadToConfiguredWebhooks_EmptyWhitelist_AllowsAll(t *testing.
 	}()
 
 	called := false
-	originalSubmit := submitWebhookFn
-	submitWebhookFn = func(context.Context, map[string]any, string) error {
+	defer setSubmitWebhookMocks(t, func(context.Context, map[string]any, string, webhookDeliveryConfig) error {
 		called = true
 		return nil
-	}
-	defer func() { submitWebhookFn = originalSubmit }()
+	})()
 
 	if err := forwardPayloadToConfiguredWebhooks(ctx, payload, "any.event"); err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -177,12 +187,10 @@ func TestForwardPayloadToConfiguredWebhooks_WhitelistCaseInsensitive(t *testing.
 	}()
 
 	called := 0
-	originalSubmit := submitWebhookFn
-	submitWebhookFn = func(context.Context, map[string]any, string) error {
+	defer setSubmitWebhookMocks(t, func(context.Context, map[string]any, string, webhookDeliveryConfig) error {
 		called++
 		return nil
-	}
-	defer func() { submitWebhookFn = originalSubmit }()
+	})()
 
 	if err := forwardPayloadToConfiguredWebhooks(ctx, payload, "message"); err != nil {
 		t.Fatalf("expected no error, got %v", err)
