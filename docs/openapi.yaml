@@ -4180,7 +4180,7 @@ components:
           type: string
         auto_reject_call:
           type: boolean
-        auto_download_media:
+        media_auto_download:
           type: boolean
         account_validation:
           type: boolean
@@ -4226,7 +4226,7 @@ components:
           type: string
         auto_reject_call:
           type: boolean
-        auto_download_media:
+        media_auto_download:
           type: boolean
         account_validation:
           type: boolean

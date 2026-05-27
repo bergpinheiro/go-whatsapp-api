@@ -128,7 +128,7 @@ func protoProtocolMessageType(value waE2E.ProtocolMessage_Type) *waE2E.ProtocolM
 }
 
 func TestBuildEventPayloadImageWithCaption(t *testing.T) {
-	config.WhatsappAutoDownloadMedia = false
+	config.MediaAutoDownload = false
 	caption := "Check this out!"
 	evt := &events.Message{
 		Info: types.MessageInfo{
@@ -164,7 +164,7 @@ func TestBuildEventPayloadImageWithCaption(t *testing.T) {
 }
 
 func TestBuildEventPayloadVideoWithCaption(t *testing.T) {
-	config.WhatsappAutoDownloadMedia = false
+	config.MediaAutoDownload = false
 	caption := "Watch this video"
 	evt := &events.Message{
 		Info: types.MessageInfo{
@@ -200,7 +200,7 @@ func TestBuildEventPayloadVideoWithCaption(t *testing.T) {
 }
 
 func TestBuildEventPayloadImageWithoutCaption(t *testing.T) {
-	config.WhatsappAutoDownloadMedia = false
+	config.MediaAutoDownload = false
 	evt := &events.Message{
 		Info: types.MessageInfo{
 			MessageSource: types.MessageSource{
@@ -226,7 +226,7 @@ func TestBuildEventPayloadImageWithoutCaption(t *testing.T) {
 }
 
 func TestBuildEventPayloadDocumentWithCaption(t *testing.T) {
-	config.WhatsappAutoDownloadMedia = false
+	config.MediaAutoDownload = false
 	caption := "Important document"
 	evt := &events.Message{
 		Info: types.MessageInfo{
@@ -262,10 +262,10 @@ func TestBuildEventPayloadDocumentWithCaption(t *testing.T) {
 }
 
 func TestBuildEventPayloadQuotedBodyUsesQuotedCaption(t *testing.T) {
-	oldAutoDownload := config.WhatsappAutoDownloadMedia
-	config.WhatsappAutoDownloadMedia = false
+	oldAutoDownload := config.MediaAutoDownload
+	config.MediaAutoDownload = false
 	t.Cleanup(func() {
-		config.WhatsappAutoDownloadMedia = oldAutoDownload
+		config.MediaAutoDownload = oldAutoDownload
 	})
 
 	tests := []struct {

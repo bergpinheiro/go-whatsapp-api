@@ -48,7 +48,7 @@ export default {
                 webhooks: [],
                 auto_reply: '',
                 auto_reject_call: false,
-                auto_download_media: true,
+                media_auto_download: true,
                 account_validation: true,
                 history_retention_days: 0,
                 chatwoot: {
@@ -119,7 +119,7 @@ export default {
                 })),
                 auto_reply: s.auto_reply || '',
                 auto_reject_call: s.auto_reject_call,
-                auto_download_media: s.auto_download_media,
+                media_auto_download: s.media_auto_download,
                 account_validation: s.account_validation,
                 history_retention_days: Number(s.history_retention_days) || 0,
                 chatwoot: {
@@ -341,7 +341,7 @@ export default {
                         </div>
                         <div class="field">
                             <div class="ui toggle checkbox">
-                                <input type="checkbox" v-model="settings.auto_download_media">
+                                <input type="checkbox" v-model="settings.media_auto_download">
                                 <label>Auto download media</label>
                             </div>
                         </div>

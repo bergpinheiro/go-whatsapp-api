@@ -41,7 +41,7 @@ type DeviceSettings struct {
 
 	AutoReply         string `json:"auto_reply,omitempty"`
 	AutoRejectCall    bool   `json:"auto_reject_call"`
-	AutoDownloadMedia bool   `json:"auto_download_media"`
+	MediaAutoDownload bool   `json:"media_auto_download"`
 	AccountValidation bool   `json:"account_validation"`
 
 	Chatwoot DeviceChatwootConfig `json:"chatwoot"`
@@ -70,7 +70,7 @@ type PatchDeviceSettingsRequest struct {
 
 	AutoReply         *string `json:"auto_reply,omitempty"`
 	AutoRejectCall    *bool   `json:"auto_reject_call,omitempty"`
-	AutoDownloadMedia *bool   `json:"auto_download_media,omitempty"`
+	MediaAutoDownload *bool   `json:"media_auto_download,omitempty"`
 	AccountValidation *bool   `json:"account_validation,omitempty"`
 
 	Chatwoot *DeviceChatwootConfig `json:"chatwoot,omitempty"`

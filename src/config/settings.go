@@ -33,7 +33,8 @@ var (
 
 	WhatsappAutoReplyMessage          string
 	WhatsappAutoMarkRead              = false // Auto-mark incoming messages as read
-	WhatsappAutoDownloadMedia         = true  // Auto-download media from incoming messages
+	MediaAutoDownload                 = true  // Auto-download media from incoming messages
+	MediaSettingsPerDeviceEnabled     = false // Allow device_settings.media_auto_download to override global
 	WhatsappWebhook                   []string
 	WhatsappWebhookSecret             = "secret"
 	WhatsappWebhookInsecureSkipVerify = false          // Skip TLS certificate verification for webhooks (insecure)

@@ -11,7 +11,7 @@ import (
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
 
-	"github.com/aldinokemal/go-whatsapp-web-multidevice/config"
+	"github.com/aldinokemal/go-whatsapp-web-multidevice/infrastructure/media"
 	pkgError "github.com/aldinokemal/go-whatsapp-web-multidevice/pkg/error"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/pkg/utils"
 	"github.com/sirupsen/logrus"
@@ -252,7 +252,7 @@ func buildOptionalFields(ctx context.Context, client *whatsmeow.Client, evt *eve
 		payload["referral"] = referral
 	}
 
-	if err := buildMediaFields(ctx, client, msg, payload); err != nil {
+	if err := buildMediaFields(ctx, client, evt, msg, payload); err != nil {
 		return err
 	}
 
@@ -261,10 +261,14 @@ func buildOptionalFields(ctx context.Context, client *whatsmeow.Client, evt *eve
 	return nil
 }
 
-func buildMediaFields(ctx context.Context, client *whatsmeow.Client, msg *waE2E.Message, payload map[string]any) error {
+func buildMediaFields(ctx context.Context, client *whatsmeow.Client, evt *events.Message, msg *waE2E.Message, payload map[string]any) error {
+	settings := resolveRuntimeDeviceSettings(ctx, deviceIDFromContext(ctx))
+	autoDownload := media.ShouldAutoDownload(settings.MediaAutoDownload)
+	deviceID := deviceIDFromContext(ctx)
+
 	if audioMedia := msg.GetAudioMessage(); audioMedia != nil {
-		if config.WhatsappAutoDownloadMedia {
-			extracted, err := utils.ExtractMedia(ctx, client, config.PathMedia, audioMedia)
+		if autoDownload {
+			extracted, err := media.DownloadFromMessage(ctx, client, deviceID, evt, audioMedia)
 			if err != nil {
 				logrus.Errorf("Failed to download audio: %v", err)
 				return pkgError.WebhookError(fmt.Sprintf("Failed to download audio: %v", err))
@@ -278,8 +282,8 @@ func buildMediaFields(ctx context.Context, client *whatsmeow.Client, msg *waE2E.
 	}
 
 	if documentMedia := msg.GetDocumentMessage(); documentMedia != nil {
-		if config.WhatsappAutoDownloadMedia {
-			extracted, err := utils.ExtractMedia(ctx, client, config.PathMedia, documentMedia)
+		if autoDownload {
+			extracted, err := media.DownloadFromMessage(ctx, client, deviceID, evt, documentMedia)
 			if err != nil {
 				logrus.Errorf("Failed to download document: %v", err)
 				return pkgError.WebhookError(fmt.Sprintf("Failed to download document: %v", err))
@@ -294,8 +298,8 @@ func buildMediaFields(ctx context.Context, client *whatsmeow.Client, msg *waE2E.
 	}
 
 	if imageMedia := msg.GetImageMessage(); imageMedia != nil {
-		if config.WhatsappAutoDownloadMedia {
-			extracted, err := utils.ExtractMedia(ctx, client, config.PathMedia, imageMedia)
+		if autoDownload {
+			extracted, err := media.DownloadFromMessage(ctx, client, deviceID, evt, imageMedia)
 			if err != nil {
 				logrus.Errorf("Failed to download image: %v", err)
 				return pkgError.WebhookError(fmt.Sprintf("Failed to download image: %v", err))
@@ -310,8 +314,8 @@ func buildMediaFields(ctx context.Context, client *whatsmeow.Client, msg *waE2E.
 	}
 
 	if stickerMedia := msg.GetStickerMessage(); stickerMedia != nil {
-		if config.WhatsappAutoDownloadMedia {
-			extracted, err := utils.ExtractMedia(ctx, client, config.PathMedia, stickerMedia)
+		if autoDownload {
+			extracted, err := media.DownloadFromMessage(ctx, client, deviceID, evt, stickerMedia)
 			if err != nil {
 				logrus.Errorf("Failed to download sticker: %v", err)
 				return pkgError.WebhookError(fmt.Sprintf("Failed to download sticker: %v", err))
@@ -325,8 +329,8 @@ func buildMediaFields(ctx context.Context, client *whatsmeow.Client, msg *waE2E.
 	}
 
 	if videoMedia := msg.GetVideoMessage(); videoMedia != nil {
-		if config.WhatsappAutoDownloadMedia {
-			extracted, err := utils.ExtractMedia(ctx, client, config.PathMedia, videoMedia)
+		if autoDownload {
+			extracted, err := media.DownloadFromMessage(ctx, client, deviceID, evt, videoMedia)
 			if err != nil {
 				logrus.Errorf("Failed to download video: %v", err)
 				return pkgError.WebhookError(fmt.Sprintf("Failed to download video: %v", err))
@@ -341,8 +345,8 @@ func buildMediaFields(ctx context.Context, client *whatsmeow.Client, msg *waE2E.
 	}
 
 	if ptvMedia := msg.GetPtvMessage(); ptvMedia != nil {
-		if config.WhatsappAutoDownloadMedia {
-			extracted, err := utils.ExtractMedia(ctx, client, config.PathMedia, ptvMedia)
+		if autoDownload {
+			extracted, err := media.DownloadFromMessage(ctx, client, deviceID, evt, ptvMedia)
 			if err != nil {
 				logrus.Errorf("Failed to download video note: %v", err)
 				return pkgError.WebhookError(fmt.Sprintf("Failed to download video note: %v", err))

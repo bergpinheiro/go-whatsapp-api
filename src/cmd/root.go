@@ -134,8 +134,11 @@ func initEnvConfig() {
 	if viper.IsSet("whatsapp_auto_mark_read") {
 		config.WhatsappAutoMarkRead = viper.GetBool("whatsapp_auto_mark_read")
 	}
-	if viper.IsSet("whatsapp_auto_download_media") {
-		config.WhatsappAutoDownloadMedia = viper.GetBool("whatsapp_auto_download_media")
+	if viper.IsSet("media_auto_download") {
+		config.MediaAutoDownload = viper.GetBool("media_auto_download")
+	}
+	if viper.IsSet("media_settings_per_device_enabled") {
+		config.MediaSettingsPerDeviceEnabled = viper.GetBool("media_settings_per_device_enabled")
 	}
 	if envWebhook := viper.GetString("whatsapp_webhook"); envWebhook != "" {
 		webhook := strings.Split(envWebhook, ",")
@@ -315,10 +318,16 @@ func initFlags() {
 		`auto mark incoming messages as read --auto-mark-read <true/false> | example: --auto-mark-read=true`,
 	)
 	rootCmd.PersistentFlags().BoolVarP(
-		&config.WhatsappAutoDownloadMedia,
-		"auto-download-media", "",
-		config.WhatsappAutoDownloadMedia,
-		`auto download media from incoming messages --auto-download-media <true/false> | example: --auto-download-media=false`,
+		&config.MediaAutoDownload,
+		"media-auto-download", "",
+		config.MediaAutoDownload,
+		`auto download media from incoming messages --media-auto-download <true/false> | example: --media-auto-download=false`,
+	)
+	rootCmd.PersistentFlags().BoolVarP(
+		&config.MediaSettingsPerDeviceEnabled,
+		"media-settings-per-device-enabled", "",
+		config.MediaSettingsPerDeviceEnabled,
+		`allow device_settings.media_auto_download to override global media auto-download`,
 	)
 	rootCmd.PersistentFlags().StringSliceVarP(
 		&config.WhatsappWebhook,

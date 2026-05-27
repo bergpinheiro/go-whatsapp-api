@@ -6,9 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aldinokemal/go-whatsapp-web-multidevice/config"
 	domainChatStorage "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/chatstorage"
-	"github.com/aldinokemal/go-whatsapp-web-multidevice/pkg/utils"
 	"github.com/sirupsen/logrus"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/types"
@@ -39,8 +37,8 @@ func handleMessage(ctx context.Context, evt *events.Message, chatStorageRepo dom
 		log.Errorf("Failed to store incoming message %s: %v", evt.Info.ID, err)
 	}
 
-	// Handle image message if present
-	handleImageMessage(ctx, evt, client)
+	// Auto-download media when configured
+	handleAutoDownloadMedia(ctx, evt, client)
 
 	// Auto-mark message as read if configured
 	handleAutoMarkRead(ctx, evt, client)
@@ -67,23 +65,6 @@ func buildMessageMetaParts(evt *events.Message) []string {
 		metaParts = append(metaParts, "view once")
 	}
 	return metaParts
-}
-
-func handleImageMessage(ctx context.Context, evt *events.Message, client *whatsmeow.Client) {
-	settings := resolveRuntimeDeviceSettings(ctx, deviceIDFromContext(ctx))
-	if !settings.AutoDownloadMedia {
-		return
-	}
-	if client == nil {
-		return
-	}
-	if img := evt.Message.GetImageMessage(); img != nil {
-		if extracted, err := utils.ExtractMedia(ctx, client, config.PathStorages, img); err != nil {
-			log.Errorf("Failed to download image: %v", err)
-		} else {
-			log.Infof("Image downloaded to %s", extracted.MediaPath)
-		}
-	}
 }
 
 func handleAutoMarkRead(ctx context.Context, evt *events.Message, client *whatsmeow.Client) {

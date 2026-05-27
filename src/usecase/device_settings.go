@@ -68,7 +68,7 @@ func DefaultDeviceSettings(deviceID string) domainDevice.DeviceSettings {
 
 		AutoReply:         config.WhatsappAutoReplyMessage,
 		AutoRejectCall:    config.WhatsappAutoRejectCall,
-		AutoDownloadMedia: config.WhatsappAutoDownloadMedia,
+		MediaAutoDownload: config.MediaAutoDownload,
 		AccountValidation: config.WhatsappAccountValidation,
 
 		Chatwoot: domainDevice.DeviceChatwootConfig{
@@ -178,7 +178,7 @@ func mergeStoredSettings(base *domainDevice.DeviceSettings, stored domainDevice.
 	}
 	base.AutoReply = stored.AutoReply
 	base.AutoRejectCall = stored.AutoRejectCall
-	base.AutoDownloadMedia = stored.AutoDownloadMedia
+	base.MediaAutoDownload = stored.MediaAutoDownload
 	base.AccountValidation = stored.AccountValidation
 	base.HistoryRetentionDays = stored.HistoryRetentionDays
 	base.Chatwoot = stored.Chatwoot
@@ -227,8 +227,8 @@ func applyPatch(settings *domainDevice.DeviceSettings, patch domainDevice.PatchD
 	if patch.AutoRejectCall != nil {
 		settings.AutoRejectCall = *patch.AutoRejectCall
 	}
-	if patch.AutoDownloadMedia != nil {
-		settings.AutoDownloadMedia = *patch.AutoDownloadMedia
+	if patch.MediaAutoDownload != nil {
+		settings.MediaAutoDownload = *patch.MediaAutoDownload
 	}
 	if patch.AccountValidation != nil {
 		settings.AccountValidation = *patch.AccountValidation
