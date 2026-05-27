@@ -43,7 +43,7 @@ func handleCallOffer(ctx context.Context, evt *events.CallOffer, chatStorageRepo
 	}
 
 	// Forward call event to webhook if configured
-	if len(config.WhatsappWebhook) > 0 {
+	if hasWebhookTargets(ctx) {
 		go func(e *events.CallOffer, c *whatsmeow.Client, rejected bool) {
 			webhookCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()

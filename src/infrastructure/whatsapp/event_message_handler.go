@@ -70,7 +70,8 @@ func buildMessageMetaParts(evt *events.Message) []string {
 }
 
 func handleImageMessage(ctx context.Context, evt *events.Message, client *whatsmeow.Client) {
-	if !config.WhatsappAutoDownloadMedia {
+	settings := resolveRuntimeDeviceSettings(ctx, deviceIDFromContext(ctx))
+	if !settings.AutoDownloadMedia {
 		return
 	}
 	if client == nil {
@@ -86,8 +87,8 @@ func handleImageMessage(ctx context.Context, evt *events.Message, client *whatsm
 }
 
 func handleAutoMarkRead(ctx context.Context, evt *events.Message, client *whatsmeow.Client) {
-	// Only mark read if auto-mark read is enabled and message is incoming
-	if !config.WhatsappAutoMarkRead || evt.Info.IsFromMe {
+	settings := resolveRuntimeDeviceSettings(ctx, deviceIDFromContext(ctx))
+	if !settings.AutoMarkReadOnReceive || evt.Info.IsFromMe {
 		return
 	}
 
@@ -123,7 +124,7 @@ func handleWebhookForward(ctx context.Context, evt *events.Message, client *what
 		}
 	}
 
-	if (len(config.WhatsappWebhook) > 0 || config.ChatwootEnabled) &&
+	if hasWebhookTargets(ctx) &&
 		!strings.Contains(evt.Info.SourceString(), "broadcast") {
 		go func(e *events.Message, c *whatsmeow.Client) {
 			webhookCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

@@ -39,10 +39,12 @@ func TestHandleMessageReactionStoresReactionAndForwardsWebhook(t *testing.T) {
 
 	repo := &messageHandlerRepoSpy{}
 	done := make(chan map[string]any, 1)
-	submitWebhookFn = func(_ context.Context, payload map[string]any, _ string) error {
+	originalSubmitWithConfig := submitWebhookFnWithConfig
+	submitWebhookFnWithConfig = func(_ context.Context, payload map[string]any, _ string, _ webhookDeliveryConfig) error {
 		done <- payload
 		return nil
 	}
+	defer func() { submitWebhookFnWithConfig = originalSubmitWithConfig }()
 
 	evt := reactionEventForTest("reaction-event-1", "msg-1", "\U0001f44d")
 	handleMessage(context.Background(), evt, repo, nil)

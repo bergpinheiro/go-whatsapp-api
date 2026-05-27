@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 
-	"github.com/aldinokemal/go-whatsapp-web-multidevice/config"
 	domainChatStorage "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/chatstorage"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/pkg/utils"
 	"go.mau.fi/whatsmeow"
@@ -15,7 +14,8 @@ import (
 )
 
 func handleAutoReply(ctx context.Context, evt *events.Message, chatStorageRepo domainChatStorage.IChatStorageRepository, client *whatsmeow.Client) {
-	if config.WhatsappAutoReplyMessage == "" {
+	settings := resolveRuntimeDeviceSettings(ctx, deviceIDFromContext(ctx))
+	if settings.AutoReply == "" {
 		return
 	}
 
@@ -77,7 +77,7 @@ func handleAutoReply(ctx context.Context, evt *events.Message, chatStorageRepo d
 	response, err := client.SendMessage(
 		ctx,
 		recipientJID,
-		&waE2E.Message{Conversation: proto.String(config.WhatsappAutoReplyMessage)},
+		&waE2E.Message{Conversation: proto.String(settings.AutoReply)},
 	)
 
 	if err != nil {
@@ -99,7 +99,7 @@ func handleAutoReply(ctx context.Context, evt *events.Message, chatStorageRepo d
 			response.ID,                     // Message ID from WhatsApp response
 			senderJID,                       // Our JID as sender
 			recipientJID.String(),           // Recipient JID
-			config.WhatsappAutoReplyMessage, // Auto-reply content
+			settings.AutoReply, // Auto-reply content
 			response.Timestamp,              // Timestamp from response
 			nil,                             // text-only message, no media
 		); err != nil {

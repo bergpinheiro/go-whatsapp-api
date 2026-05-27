@@ -7,8 +7,27 @@ import (
 	"testing"
 	"time"
 
+	domainDevice "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/device"
 	"go.mau.fi/whatsmeow/types"
 )
+
+type pulseTestSettingsProvider struct{}
+
+func (pulseTestSettingsProvider) ResolveSettings(context.Context, string) *domainDevice.DeviceSettings {
+	return &domainDevice.DeviceSettings{
+		PresenceMode:         "pulse",
+		PresencePulseEnabled: true,
+	}
+}
+
+func enablePulseForTests(t *testing.T) func() {
+	t.Helper()
+	original := globalDeviceSettingsProvider
+	SetDeviceSettingsProvider(pulseTestSettingsProvider{})
+	return func() {
+		SetDeviceSettingsProvider(original)
+	}
+}
 
 type fakePresencePulseSource struct {
 	devices []presencePulseDevice
@@ -109,6 +128,7 @@ func waitForNoPulseInFlight(t *testing.T, scheduler *presencePulseScheduler, dev
 }
 
 func TestPresencePulseSendsAvailableThenUnavailable(t *testing.T) {
+	defer enablePulseForTests(t)()
 	client := newFakePresencePulseClient()
 	scheduler := newPresencePulseScheduler(fakePresencePulseSource{}, time.Hour, time.Minute, time.Minute)
 	scheduler.sleep = func(_ context.Context, duration time.Duration) bool {
@@ -135,6 +155,7 @@ func TestPresencePulseSendsAvailableThenUnavailable(t *testing.T) {
 }
 
 func TestPresencePulseSkipsUnavailableDevices(t *testing.T) {
+	defer enablePulseForTests(t)()
 	nilClient := presencePulseDevice{id: "nil-client"}
 	disconnected := newFakePresencePulseClient()
 	disconnected.setConnected(false)
@@ -159,6 +180,7 @@ func TestPresencePulseSkipsUnavailableDevices(t *testing.T) {
 }
 
 func TestPresencePulsePreventsDuplicateInFlightPulse(t *testing.T) {
+	defer enablePulseForTests(t)()
 	client := newFakePresencePulseClient()
 	blockSleep := make(chan struct{})
 	scheduler := newPresencePulseScheduler(fakePresencePulseSource{}, time.Hour, time.Minute, time.Minute)
@@ -187,6 +209,7 @@ func TestPresencePulsePreventsDuplicateInFlightPulse(t *testing.T) {
 }
 
 func TestPresencePulseDoesNotRunBeforeInterval(t *testing.T) {
+	defer enablePulseForTests(t)()
 	client := newFakePresencePulseClient()
 	now := time.Date(2026, 5, 24, 10, 0, 0, 0, time.UTC)
 	scheduler := newPresencePulseScheduler(fakePresencePulseSource{}, 24*time.Hour, time.Minute, time.Minute)
@@ -208,6 +231,7 @@ func TestPresencePulseDoesNotRunBeforeInterval(t *testing.T) {
 }
 
 func TestPresencePulseCanRetryAfterAvailablePresenceFails(t *testing.T) {
+	defer enablePulseForTests(t)()
 	client := newFakePresencePulseClient()
 	sendErr := errors.New("send failed")
 	client.sendErr = sendErr
@@ -234,6 +258,7 @@ func TestPresencePulseCanRetryAfterAvailablePresenceFails(t *testing.T) {
 }
 
 func TestPresencePulseSkipsUnavailableWhenClientDisconnectsDuringPulse(t *testing.T) {
+	defer enablePulseForTests(t)()
 	client := newFakePresencePulseClient()
 	scheduler := newPresencePulseScheduler(fakePresencePulseSource{}, time.Hour, time.Minute, time.Minute)
 	scheduler.sleep = func(context.Context, time.Duration) bool {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/aldinokemal/go-whatsapp-web-multidevice/config"
 	"github.com/sirupsen/logrus"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/types"
@@ -26,7 +25,7 @@ func handleChatPresence(ctx context.Context, evt *events.ChatPresence, deviceID 
 	}
 
 	// Forward chat presence event to webhook if configured
-	if len(config.WhatsappWebhook) > 0 {
+	if hasWebhookTargets(ctx) {
 		go func(e *events.ChatPresence, c *whatsmeow.Client) {
 			webhookCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
