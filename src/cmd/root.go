@@ -184,6 +184,21 @@ func initEnvConfig() {
 		}
 	}
 
+	if viper.IsSet("chat_storage_uri") {
+		config.ChatStorageURI = viper.GetString("chat_storage_uri")
+	}
+	if viper.IsSet("chat_storage_retention_days") {
+		config.ChatStorageRetentionDays = viper.GetInt("chat_storage_retention_days")
+	}
+	if viper.IsSet("chat_storage_retention_interval") {
+		if interval := viper.GetDuration("chat_storage_retention_interval"); interval > 0 {
+			config.ChatStorageRetentionInterval = interval
+		}
+	}
+	if viper.IsSet("chat_storage_retention_per_device_enabled") {
+		config.ChatStorageRetentionPerDeviceEnabled = viper.GetBool("chat_storage_retention_per_device_enabled")
+	}
+
 	// Chatwoot settings
 	if viper.IsSet("chatwoot_enabled") {
 		config.ChatwootEnabled = viper.GetBool("chatwoot_enabled")
@@ -363,6 +378,25 @@ func initFlags() {
 		"presence-pulse-duration", "",
 		config.WhatsappPresencePulseDuration,
 		`duration to stay available during a presence pulse --presence-pulse-duration <duration> | example: --presence-pulse-duration=5m`,
+	)
+
+	rootCmd.PersistentFlags().IntVarP(
+		&config.ChatStorageRetentionDays,
+		"chat-storage-retention-days", "",
+		config.ChatStorageRetentionDays,
+		`days to keep chat history (0 = unlimited) --chat-storage-retention-days <int> | example: --chat-storage-retention-days=90`,
+	)
+	rootCmd.PersistentFlags().DurationVarP(
+		&config.ChatStorageRetentionInterval,
+		"chat-storage-retention-interval", "",
+		config.ChatStorageRetentionInterval,
+		`chat retention purge interval --chat-storage-retention-interval <duration> | example: --chat-storage-retention-interval=1h`,
+	)
+	rootCmd.PersistentFlags().BoolVarP(
+		&config.ChatStorageRetentionPerDeviceEnabled,
+		"chat-storage-retention-per-device-enabled", "",
+		config.ChatStorageRetentionPerDeviceEnabled,
+		`allow per-device history_retention_days override --chat-storage-retention-per-device-enabled <true/false>`,
 	)
 
 	// Chatwoot flags

@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/config"
+	"github.com/aldinokemal/go-whatsapp-web-multidevice/infrastructure/chatstorage"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/infrastructure/whatsapp"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/ui/rest/helpers"
 	"github.com/sirupsen/logrus"
@@ -12,6 +13,7 @@ import (
 )
 
 var presencePulseSchedulerOnce sync.Once
+var chatRetentionSchedulerOnce sync.Once
 
 // getValidWhatsAppClient returns an initialized WhatsApp client if available.
 func getValidWhatsAppClient() *whatsmeow.Client {
@@ -53,5 +55,32 @@ func startPresencePulseSchedulerIfEnabled() {
 			config.WhatsappPresencePulseDuration,
 		)
 		logrus.Infof("presence pulse scheduler started; interval=%s duration=%s", config.WhatsappPresencePulseInterval, config.WhatsappPresencePulseDuration)
+	})
+}
+
+// startChatRetentionSchedulerIfEnabled starts the process-wide chat history retention scheduler once.
+func startChatRetentionSchedulerIfEnabled() {
+	if config.ChatStorageRetentionDays <= 0 {
+		logrus.Info("chat retention scheduler disabled (CHAT_STORAGE_RETENTION_DAYS=0)")
+		return
+	}
+	if chatStorageRepo == nil {
+		logrus.Warn("chat storage repository is nil; retention scheduler not started")
+		return
+	}
+
+	chatRetentionSchedulerOnce.Do(func() {
+		chatstorage.StartRetentionScheduler(
+			context.Background(),
+			chatStorageRepo,
+			config.ChatStorageRetentionInterval,
+			config.ChatStorageRetentionDays,
+			nil,
+		)
+		logrus.Infof("chat retention scheduler started; days=%d interval=%s per_device=%v",
+			config.ChatStorageRetentionDays,
+			config.ChatStorageRetentionInterval,
+			config.ChatStorageRetentionPerDeviceEnabled,
+		)
 	})
 }

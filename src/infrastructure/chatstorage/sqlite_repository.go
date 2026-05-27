@@ -783,6 +783,67 @@ func (r *SQLiteRepository) TruncateAllChats() error {
 	return tx.Commit()
 }
 
+// PurgeMessagesOlderThan deletes message history at or before cutoff. Empty deviceID purges all devices.
+func (r *SQLiteRepository) PurgeMessagesOlderThan(deviceID string, cutoff time.Time) (int64, error) {
+	if cutoff.IsZero() {
+		return 0, fmt.Errorf("cutoff time is required")
+	}
+
+	tx, err := r.db.Begin()
+	if err != nil {
+		return 0, fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	deviceFilter := deviceID != ""
+	cutoffArg := []any{cutoff}
+	if deviceFilter {
+		cutoffArg = append(cutoffArg, deviceID)
+	}
+
+	reactionSQL := `DELETE FROM message_reactions WHERE reaction_timestamp < ?`
+	messageEditSQL := `DELETE FROM message_edits WHERE edited_at < ?`
+	messageSQL := `DELETE FROM messages WHERE timestamp < ?`
+	if deviceFilter {
+		reactionSQL += ` AND device_id = ?`
+		messageEditSQL += ` AND device_id = ?`
+		messageSQL += ` AND device_id = ?`
+	}
+
+	if _, err := tx.Exec(reactionSQL, cutoffArg...); err != nil {
+		return 0, fmt.Errorf("failed to purge reactions: %w", err)
+	}
+	if _, err := tx.Exec(messageEditSQL, cutoffArg...); err != nil {
+		return 0, fmt.Errorf("failed to purge message edits: %w", err)
+	}
+
+	result, err := tx.Exec(messageSQL, cutoffArg...)
+	if err != nil {
+		return 0, fmt.Errorf("failed to purge messages: %w", err)
+	}
+	deleted, _ := result.RowsAffected()
+
+	chatCleanupSQL := `
+		DELETE FROM chats c
+		WHERE NOT EXISTS (
+			SELECT 1 FROM messages m
+			WHERE m.device_id = c.device_id AND m.chat_jid = c.jid
+		)`
+	chatArgs := []any{}
+	if deviceFilter {
+		chatCleanupSQL += ` AND c.device_id = ?`
+		chatArgs = append(chatArgs, deviceID)
+	}
+	if _, err := tx.Exec(chatCleanupSQL, chatArgs...); err != nil {
+		return 0, fmt.Errorf("failed to purge empty chats: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return deleted, nil
+}
+
 // DeleteDeviceData deletes all chats, messages, and edit history for a specific device_id.
 func (r *SQLiteRepository) DeleteDeviceData(deviceID string) error {
 	if deviceID == "" {

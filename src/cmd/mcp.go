@@ -35,6 +35,7 @@ func mcpServer(_ *cobra.Command, _ []string) {
 
 	// Set daily presence pulse scheduler when enabled
 	startPresencePulseSchedulerIfEnabled()
+	startChatRetentionSchedulerIfEnabled()
 
 	// Create MCP server with capabilities
 	mcpServer := server.NewMCPServer(

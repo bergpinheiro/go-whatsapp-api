@@ -48,6 +48,7 @@ type IChatStorageRepository interface {
 	TruncateAllChats() error
 	TruncateAllDataWithLogging(logPrefix string) error
 	DeleteDeviceData(deviceID string) error
+	PurgeMessagesOlderThan(deviceID string, cutoff time.Time) (int64, error)
 
 	// Device registry operations
 	SaveDeviceRecord(record *DeviceRecord) error

@@ -191,6 +191,14 @@ func (r *deviceChatStorage) DeleteDeviceData(deviceID string) error {
 	return r.base.DeleteDeviceData(target)
 }
 
+func (r *deviceChatStorage) PurgeMessagesOlderThan(deviceID string, cutoff time.Time) (int64, error) {
+	target := deviceID
+	if target == "" {
+		target = r.deviceID
+	}
+	return r.base.PurgeMessagesOlderThan(target, cutoff)
+}
+
 func (r *deviceChatStorage) SaveDeviceRecord(record *domainChatStorage.DeviceRecord) error {
 	return r.base.SaveDeviceRecord(record)
 }

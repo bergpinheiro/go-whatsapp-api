@@ -145,6 +145,7 @@ func restServer(_ *cobra.Command, _ []string) {
 	go helpers.SetAutoConnectAfterBooting(appUsecase)
 	startAutoReconnectCheckerIfClientAvailable()
 	startPresencePulseSchedulerIfEnabled()
+	startChatRetentionSchedulerIfEnabled()
 
 	if err := app.Listen(config.AppHost + ":" + config.AppPort); err != nil {
 		logrus.Fatalln("Failed to start: ", err.Error())

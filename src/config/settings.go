@@ -60,6 +60,10 @@ var (
 	ChatStorageEnableForeignKeys = true
 	ChatStorageEnableWAL         = true
 
+	ChatStorageRetentionDays               = 0
+	ChatStorageRetentionInterval           = time.Hour
+	ChatStorageRetentionPerDeviceEnabled   = false
+
 	ChatwootEnabled   = false
 	ChatwootURL       = ""
 	ChatwootAPIToken  = ""
