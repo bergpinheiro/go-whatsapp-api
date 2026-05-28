@@ -1,5 +1,11 @@
+import { formatDateTime } from "../layout/format.js";
+
 export default {
   name: "ChatMessages",
+  props: {
+    embedded: { type: Boolean, default: false },
+    chatJid: { type: String, default: "" },
+  },
   data() {
     return {
       jid: "",
@@ -20,6 +26,17 @@ export default {
       maxConcurrentDownloads: 3,
       currentDownloads: 0,
     };
+  },
+  watch: {
+    chatJid: {
+      immediate: true,
+      handler(val) {
+        if (!this.embedded || !val) return;
+        this.jid = val.includes("@") ? val.split("@")[0] : val;
+        this.currentPage = 1;
+        this.loadMessages();
+      },
+    },
   },
   computed: {
     totalPages() {
@@ -142,8 +159,7 @@ export default {
       this.currentDownloads = 0;
     },
     formatTimestamp(timestamp) {
-      if (!timestamp) return "N/A";
-      return moment(timestamp).format("MMM DD, YYYY HH:mm:ss");
+      return formatDateTime(timestamp, "long");
     },
     formatMessageType(message) {
       if (message.media_type) return message.media_type.toUpperCase();
@@ -456,18 +472,52 @@ export default {
     }
   },
   template: `
-    <div class="purple card" @click="openModal()" style="cursor: pointer">
-        <div class="content">
-            <a class="ui purple right ribbon label">Chat</a>
-            <div class="header">Chat Messages</div>
-            <div class="description">
-                View messages from specific chats with advanced filtering
-            </div>
+    <div class="gowa-chat-messages">
+        <button v-if="!embedded" type="button" class="gowa-action-tile" @click="openModal()">
+            <span class="gowa-action-icon">📨</span>
+            <span class="gowa-action-label">Chat messages</span>
+            <span class="gowa-action-desc">View history with filters and media</span>
+        </button>
+
+        <div v-if="embedded" class="gowa-chat-messages-embedded">
+            <div v-if="!chatJid" class="gowa-empty">Select a chat from the list to view messages.</div>
+            <template v-else>
+                <div class="gowa-panel-toolbar">
+                    <div>
+                        <h3 class="gowa-panel-subtitle">Messages</h3>
+                        <p class="gowa-text-muted"><code>{{ formattedJid }}</code></p>
+                    </div>
+                    <button type="button" class="gowa-btn gowa-btn-primary" :disabled="loading" @click="loadMessages">
+                        {{ loading ? 'Loading…' : 'Reload' }}
+                    </button>
+                </div>
+                <div class="gowa-form-row">
+                    <div class="gowa-form-field">
+                        <label class="gowa-field-label">Search</label>
+                        <input type="text" class="gowa-input" v-model="searchQuery" placeholder="Filter content">
+                    </div>
+                    <label class="gowa-check"><input type="checkbox" v-model="onlyMedia"> Media only</label>
+                </div>
+                <div v-if="loading" class="gowa-loading">Loading messages…</div>
+                <div v-else-if="!messages.length" class="gowa-empty">No messages found</div>
+                <div v-else class="gowa-message-list">
+                    <div v-for="message in messages" :key="message.id" class="gowa-message-item" :class="{ out: message.is_from_me }">
+                        <div class="gowa-message-meta">
+                            <strong>{{ formatSender(message) }}</strong>
+                            <span>{{ formatTimestamp(message.timestamp) }}</span>
+                        </div>
+                        <div class="gowa-message-body">{{ getMessageContent(message) }}</div>
+                    </div>
+                </div>
+                <div class="gowa-pagination" v-if="totalPages > 1">
+                    <button type="button" class="gowa-btn gowa-btn-sm" :disabled="currentPage === 1" @click="prevPage">Prev</button>
+                    <span class="gowa-text-muted">{{ currentPage }} / {{ totalPages }}</span>
+                    <button type="button" class="gowa-btn gowa-btn-sm" :disabled="currentPage === totalPages" @click="nextPage">Next</button>
+                </div>
+            </template>
         </div>
-    </div>
-    
-    <!--  Modal ChatMessages  -->
-    <div class="ui large modal" id="modalChatMessages">
+
+        <div v-if="!embedded" class="ui large modal" id="modalChatMessages">
         <i class="close icon"></i>
         <div class="header">
             <i class="comment icon"></i>
@@ -612,6 +662,7 @@ export default {
             </button>
             <div class="ui approve button">Close</div>
         </div>
+        </div>
     </div>
-    `,
+  `,
 };

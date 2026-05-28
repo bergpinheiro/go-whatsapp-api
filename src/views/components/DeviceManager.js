@@ -1,37 +1,29 @@
+import GowaModal from '../layout/GowaModal.js';
+
 export default {
     name: 'DeviceManager',
+    components: { GowaModal },
     props: {
-        wsBasePath: {
-            type: String,
-            default: ''
-        },
-        authProfile: {
-            type: Object,
-            default: null
-        },
-        accounts: {
-            type: Array,
-            default: () => []
-        }
+        wsBasePath: { type: String, default: '' },
+        authProfile: { type: Object, default: null },
+        accounts: { type: Array, default: () => [] },
+        activeDeviceId: { type: String, default: '' },
     },
+    emits: ['device-selected', 'devices-updated'],
     data() {
         return {
             deviceList: [],
-            selectedDeviceId: '',
             deviceIdInput: '',
             selectedAccountId: '',
             isCreatingDevice: false,
+            deleteOpen: false,
             deviceToDelete: { id: '', jid: '', state: '' },
-            isDeleting: false
-        }
+            isDeleting: false,
+        };
     },
     computed: {
-        selectedDevice() {
-            if (!this.selectedDeviceId) return null;
-            return this.deviceList.find(d => (d.id || d.device) === this.selectedDeviceId) || null;
-        },
-        isSelectedDeviceLoggedIn() {
-            return this.selectedDevice?.state === 'logged_in';
+        selectedDeviceId() {
+            return this.activeDeviceId;
         },
         isGlobalKey() {
             return this.authProfile?.key_type === 'global';
@@ -42,25 +34,16 @@ export default {
         canCreateDevice() {
             return this.authProfile && !this.isSessionKey;
         },
-        resolvedAccountId() {
-            if (this.isGlobalKey) {
-                return this.selectedAccountId;
-            }
-            if (this.authProfile?.account_id) {
-                return this.authProfile.account_id;
-            }
-            return '';
-        },
         accountOptions() {
             return this.accounts || [];
-        }
+        },
     },
     watch: {
         authProfile: {
             immediate: true,
             handler(profile) {
                 if (profile?.key_type === 'session' && profile.device_id) {
-                    this.setDeviceContext(profile.device_id);
+                    this.selectDevice(profile.device_id, true);
                 }
                 if (profile?.account_id && !this.selectedAccountId) {
                     this.selectedAccountId = profile.account_id;
@@ -69,16 +52,15 @@ export default {
                     this.fetchDevices();
                 } else {
                     this.deviceList = [];
-                    this.selectedDeviceId = '';
                     this.$emit('device-selected', '');
                 }
-            }
+            },
         },
         accounts(list) {
             if (this.isGlobalKey && list.length && !this.selectedAccountId) {
                 this.selectedAccountId = list[0].id;
             }
-        }
+        },
     },
     methods: {
         async fetchDevices() {
@@ -87,33 +69,31 @@ export default {
                 return;
             }
             try {
-                const res = await window.http.get(`/devices`);
+                const res = await window.http.get('/devices');
                 this.deviceList = res.data.results || [];
-                if (!this.selectedDeviceId && this.deviceList.length > 0) {
-                    const first = this.deviceList[0].id || this.deviceList[0].device;
-                    this.setDeviceContext(first);
-                }
                 this.$emit('devices-updated', this.deviceList);
+                if (!this.activeDeviceId && this.deviceList.length > 0) {
+                    const first = this.deviceList[0].id || this.deviceList[0].device;
+                    this.selectDevice(first, true);
+                }
             } catch (err) {
                 console.error(err);
             }
         },
-        setDeviceContext(id) {
-            if (!id) {
-                showErrorInfo('Device ID is required');
-                return;
-            }
-            this.selectedDeviceId = id;
+        selectDevice(id, silent = false) {
+            if (!id) return;
             this.$emit('device-selected', id);
-            showSuccessInfo(`Using device ${id}`);
+            if (!silent) {
+                showSuccessInfo(`Using device ${id}`);
+            }
         },
         async createDevice() {
             if (!this.canCreateDevice) {
                 showErrorInfo('Session keys cannot create devices');
                 return;
             }
-            if (this.isGlobalKey && !this.resolvedAccountId) {
-                showErrorInfo('Select an account — global keys require account_id');
+            if (this.isGlobalKey && !this.selectedAccountId) {
+                showErrorInfo('Select an account first');
                 return;
             }
             try {
@@ -123,84 +103,61 @@ export default {
                     payload.device_id = this.deviceIdInput.trim();
                 }
                 if (this.isGlobalKey) {
-                    payload.account_id = this.resolvedAccountId;
+                    payload.account_id = this.selectedAccountId;
                 }
                 const res = await window.http.post('/devices', payload);
                 const deviceID = res.data?.results?.id || res.data?.results?.device_id || this.deviceIdInput;
-                this.setDeviceContext(deviceID);
                 this.deviceIdInput = '';
                 await this.fetchDevices();
+                this.selectDevice(deviceID);
             } catch (err) {
-                const msg = err.response?.data?.message || err.message || 'Failed to create device';
-                showErrorInfo(msg);
+                showErrorInfo(err.response?.data?.message || err.message || 'Failed to create device');
             } finally {
                 this.isCreatingDevice = false;
             }
         },
         useDeviceFromInput() {
-            if (!this.deviceIdInput) {
-                showErrorInfo('Enter a device_id or create one first.');
+            if (!this.deviceIdInput.trim()) {
+                showErrorInfo('Enter a device ID');
                 return;
             }
-            this.setDeviceContext(this.deviceIdInput.trim());
+            this.selectDevice(this.deviceIdInput.trim());
         },
-        openDeleteModal(deviceId, jid) {
-            const device = this.deviceList.find(d => (d.id || d.device) === deviceId);
-            this.deviceToDelete = { id: deviceId, jid: jid || '', state: device?.state || '' };
-            $('#deleteDeviceModal').modal({
-                closable: false,
-                onApprove: () => {
-                    this.executeDelete();
-                    return false;
-                },
-                onDeny: () => {
-                    this.resetDeleteState();
-                }
-            }).modal('show');
-        },
-        resetDeleteState() {
-            this.deviceToDelete = { id: '', jid: '', state: '' };
-            this.isDeleting = false;
+        confirmDelete(dev) {
+            const id = dev.id || dev.device;
+            this.deviceToDelete = { id, jid: dev.jid || '', state: dev.state || '' };
+            this.deleteOpen = true;
         },
         async executeDelete() {
             const deviceId = this.deviceToDelete.id;
-            if (!deviceId) {
-                showErrorInfo('No device selected for deletion');
-                return;
-            }
+            if (!deviceId) return;
             try {
                 this.isDeleting = true;
-
-                window.http.get(`/app/logout`, {
-                    headers: { 'X-Device-Id': encodeURIComponent(deviceId) }
+                window.http.get('/app/logout', {
+                    headers: { 'X-Device-Id': encodeURIComponent(deviceId) },
                 }).catch(() => {});
-
                 await window.http.delete(`/devices/${encodeURIComponent(deviceId)}`);
-                showSuccessInfo(`Device ${deviceId} deleted successfully`);
-                $('#deleteDeviceModal').modal('hide');
-
-                if (this.selectedDeviceId === deviceId) {
-                    this.selectedDeviceId = '';
+                showSuccessInfo(`Device ${deviceId} deleted`);
+                this.deleteOpen = false;
+                if (this.activeDeviceId === deviceId) {
                     this.$emit('device-selected', '');
                 }
-
                 await this.fetchDevices();
-                this.resetDeleteState();
             } catch (err) {
-                const msg = err.response?.data?.message || err.message || 'Failed to delete device';
-                showErrorInfo(msg);
+                showErrorInfo(err.response?.data?.message || err.message || 'Failed to delete device');
+            } finally {
                 this.isDeleting = false;
+                this.deviceToDelete = { id: '', jid: '', state: '' };
             }
         },
         refresh() {
             this.fetchDevices();
         },
-        updateDeviceList(devices) {
-            if (Array.isArray(devices)) {
-                this.deviceList = devices;
-                this.$emit('devices-updated', devices);
-            }
-        }
+        stateBadgeClass(state) {
+            if (state === 'logged_in') return 'online';
+            if (state === 'connecting') return 'warning';
+            return 'offline';
+        },
     },
     mounted() {
         if (this.authProfile) {
@@ -208,123 +165,93 @@ export default {
         }
     },
     template: `
-    <div class="ui stackable grid">
-        <div class="ten wide column">
-            <div class="ui segment">
-                <h3 class="ui header">
-                    <i class="mobile alternate icon"></i>
-                    <div class="content">
-                        Devices
-                        <div class="sub header">Create or select a device, then open login below.</div>
+    <div class="gowa-device-manager">
+        <div v-if="!authProfile" class="gowa-alert gowa-alert-warning">
+            Connect with an API key in <a href="#/api-keys">API Keys</a> before managing devices.
+        </div>
+
+        <template v-else>
+            <div class="gowa-panel">
+                <div class="gowa-panel-toolbar">
+                    <div>
+                        <h2 class="gowa-panel-title">Your devices</h2>
+                        <p class="gowa-panel-desc">Create or select a WhatsApp session. REST uses header <code>X-Device-Id</code>.</p>
                     </div>
-                </h3>
-                <div class="ui warning message" v-if="!authProfile">
-                    Save an API key above before managing devices.
                 </div>
-                <div class="ui form" v-else>
-                    <div class="field" v-if="isGlobalKey">
-                        <label>Account <span class="ui red tiny label">required for global key</span></label>
-                        <select class="ui dropdown" v-model="selectedAccountId">
-                            <option value="">Select account...</option>
+
+                <div class="gowa-form-row" v-if="canCreateDevice">
+                    <div class="gowa-form-field" v-if="isGlobalKey">
+                        <label class="gowa-field-label">Account</label>
+                        <select class="gowa-input" v-model="selectedAccountId">
+                            <option value="">Select account…</option>
                             <option v-for="acc in accountOptions" :key="acc.id" :value="acc.id">
                                 {{ acc.name }} ({{ acc.slug }})
                             </option>
                         </select>
-                        <div class="ui pointing label" v-if="!accountOptions.length">
-                            Create an account in the panel above first.
-                        </div>
                     </div>
-                    <div class="two fields">
-                        <div class="field">
-                            <label>Device ID (optional)</label>
-                            <input type="text" v-model="deviceIdInput" placeholder="Leave empty to auto-generate" :disabled="isSessionKey">
-                        </div>
-                        <div class="field">
-                            <label>Actions</label>
-                            <div class="ui buttons">
-                                <button class="ui primary button"
-                                        :class="{loading: isCreatingDevice, disabled: !canCreateDevice}"
-                                        :disabled="!canCreateDevice"
-                                        @click="createDevice">
-                                    Create device
-                                </button>
-                                <div class="or"></div>
-                                <button class="ui button" @click="useDeviceFromInput" :disabled="isSessionKey">Use this device</button>
-                            </div>
-                        </div>
+                    <div class="gowa-form-field">
+                        <label class="gowa-field-label">Device ID <span class="gowa-optional">optional</span></label>
+                        <input type="text" class="gowa-input" v-model="deviceIdInput" placeholder="Auto-generate if empty" :disabled="isSessionKey">
                     </div>
-                    <div class="ui info message" v-if="isSessionKey">
-                        Session key is bound to device <code>{{ authProfile.device_id }}</code>.
+                    <div class="gowa-form-actions">
+                        <button type="button" class="gowa-btn gowa-btn-primary" :disabled="!canCreateDevice || isCreatingDevice" @click="createDevice">
+                            {{ isCreatingDevice ? 'Creating…' : 'Create device' }}
+                        </button>
+                        <button type="button" class="gowa-btn" :disabled="isSessionKey" @click="useDeviceFromInput">Use ID</button>
                     </div>
                 </div>
-                <div class="ui divider"></div>
 
-                <div class="ui relaxed list" v-if="deviceList.length">
-                    <div class="item" v-for="dev in deviceList" :key="dev.id || dev.device">
-                        <i class="mobile alternate icon"></i>
-                        <div class="content">
-                            <div class="header">{{ dev.id || dev.device }}</div>
-                            <div class="description">
-                                <span>State: {{ dev.state || 'unknown' }}</span>
-                                <span v-if="dev.jid"> · JID: {{ dev.jid }}</span>
-                            </div>
-                        </div>
-                        <div class="right floated content">
-                            <button class="ui mini button"
-                                    :class="{active: selectedDeviceId === (dev.id || dev.device)}"
-                                    @click="setDeviceContext(dev.id || dev.device)">
-                                {{ selectedDeviceId === (dev.id || dev.device) ? 'Selected' : 'Use' }}
-                            </button>
-                            <button class="ui mini red icon button"
-                                    v-if="canCreateDevice"
-                                    @click="openDeleteModal(dev.id || dev.device, dev.jid)"
-                                    :class="{loading: isDeleting && deviceToDelete.id === (dev.id || dev.device)}">
-                                <i class="trash icon" style="margin: 0;"></i>
-                            </button>
-                        </div>
-                    </div>
+                <div v-if="isSessionKey" class="gowa-alert gowa-alert-info">
+                    Session key is bound to device <code>{{ authProfile.device_id }}</code>.
                 </div>
-                <div class="ui message" v-else-if="authProfile">
-                    No devices yet. Create one to begin.
-                </div>
-            </div>
-        </div>
-        <div class="six wide column">
-            <div class="ui warning message">
-                <div class="header">How to log in</div>
-                <ul class="list">
-                    <li>Step 1: Save API key and create/select a device.</li>
-                    <li>Step 2: Configure device settings and session keys if needed.</li>
-                    <li>Step 3: Open Login card to pair (QR or code).</li>
-                    <li>REST sends <code>X-Device-Id</code>; WS: <code>{{ wsBasePath }}/ws?device_id=&lt;id&gt;</code></li>
-                </ul>
-            </div>
-        </div>
 
-        <div class="ui small modal" id="deleteDeviceModal">
-            <div class="header">
-                <i class="trash alternate icon"></i>
-                Confirm Delete Device
-            </div>
-            <div class="content">
-                <p>Are you sure you want to delete this device?</p>
-                <div class="ui segment">
-                    <p><strong>Device ID:</strong> <code>{{ deviceToDelete.id }}</code></p>
-                    <p v-if="deviceToDelete.jid"><strong>JID:</strong> <code>{{ deviceToDelete.jid }}</code></p>
+                <div class="gowa-table-wrap" v-if="deviceList.length">
+                    <table class="gowa-table">
+                        <thead>
+                            <tr>
+                                <th>Device</th>
+                                <th>State</th>
+                                <th>JID</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="dev in deviceList" :key="dev.id || dev.device" :class="{ active: selectedDeviceId === (dev.id || dev.device) }">
+                                <td><code>{{ dev.id || dev.device }}</code></td>
+                                <td><span class="gowa-badge" :class="stateBadgeClass(dev.state)">{{ dev.state || 'unknown' }}</span></td>
+                                <td class="gowa-text-muted"><code v-if="dev.jid">{{ dev.jid }}</code><span v-else>—</span></td>
+                                <td class="gowa-table-actions">
+                                    <button type="button" class="gowa-btn gowa-btn-sm" :class="{ 'gowa-btn-primary': selectedDeviceId === (dev.id || dev.device) }" @click="selectDevice(dev.id || dev.device)">
+                                        {{ selectedDeviceId === (dev.id || dev.device) ? 'Active' : 'Select' }}
+                                    </button>
+                                    <button v-if="canCreateDevice" type="button" class="gowa-btn gowa-btn-sm gowa-btn-danger" @click="confirmDelete(dev)">Delete</button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
-                <div class="ui warning message">
-                    <div class="header">Warning</div>
-                    <p>This action will permanently delete the device and all associated data including chats and messages. This cannot be undone.</p>
-                </div>
+                <div v-else class="gowa-empty">No devices yet. Create one to get started.</div>
             </div>
-            <div class="actions">
-                <button class="ui cancel button">Cancel</button>
-                <button class="ui red approve button" :class="{loading: isDeleting}">
-                    <i class="trash icon"></i>
-                    Delete Device
+
+            <div class="gowa-panel gowa-panel-muted">
+                <h3 class="gowa-panel-subtitle">WebSocket</h3>
+                <code class="gowa-code-block">{{ wsBasePath }}/ws?device_id=&lt;device_id&gt;</code>
+            </div>
+        </template>
+
+        <gowa-modal v-model="deleteOpen" title="Delete device" size="sm">
+            <p>Permanently delete <code>{{ deviceToDelete.id }}</code>?</p>
+            <p v-if="deviceToDelete.jid" class="gowa-text-muted">JID: <code>{{ deviceToDelete.jid }}</code></p>
+            <div class="gowa-alert gowa-alert-warning" style="margin-top:0.75rem;margin-bottom:0;">
+                All chats, messages and session data for this device will be removed. This cannot be undone.
+            </div>
+            <template #footer>
+                <button type="button" class="gowa-btn" @click="deleteOpen = false">Cancel</button>
+                <button type="button" class="gowa-btn gowa-btn-danger" :disabled="isDeleting" @click="executeDelete">
+                    {{ isDeleting ? 'Deleting…' : 'Delete device' }}
                 </button>
-            </div>
-        </div>
+            </template>
+        </gowa-modal>
     </div>
-    `
-}
+    `,
+};

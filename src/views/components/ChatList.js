@@ -1,5 +1,11 @@
+import { formatDateTime } from '../layout/format.js';
+
 export default {
     name: 'ChatList',
+    props: {
+        embedded: { type: Boolean, default: false },
+    },
+    emits: ['chat-selected'],
     data() {
         return {
             chats: [],
@@ -80,23 +86,20 @@ export default {
         },
         selectChat(jid) {
             this.selectedChatJid = jid;
-            // Store the JID for the chat messages component
             localStorage.setItem('selectedChatJid', jid);
-
-            // Close the current modal
+            if (this.embedded) {
+                this.$emit('chat-selected', jid);
+                return;
+            }
             $('#modalChatList').modal('hide');
-
-            // Directly open ChatMessages modal after ChatList modal closes
             setTimeout(() => {
-                // Find the ChatMessages component and call its openModal method
                 if (window.ChatMessagesComponent && window.ChatMessagesComponent.openModal) {
                     window.ChatMessagesComponent.openModal();
                 }
             }, 200);
         },
         formatTimestamp(timestamp) {
-            if (!timestamp) return 'N/A';
-            return moment(timestamp).format('MMM DD, YYYY HH:mm');
+            return formatDateTime(timestamp, 'short');
         },
         formatJid(jid) {
             if (!jid) return '';
@@ -106,8 +109,10 @@ export default {
         }
     },
     mounted() {
-        // Expose the component globally for other components to access
         window.ChatListComponent = this;
+        if (this.embedded) {
+            this.loadChats();
+        }
     },
     beforeUnmount() {
         // Clean up global reference
@@ -116,18 +121,56 @@ export default {
         }
     },
     template: `
-    <div class="purple card" @click="openModal()" style="cursor: pointer">
-        <div class="content">
-            <a class="ui purple right ribbon label">Chat</a>
-            <div class="header">Chat List</div>
-            <div class="description">
-                View all chats with search and pagination
+    <div class="gowa-chat-list">
+        <button v-if="!embedded" type="button" class="gowa-action-tile" @click="openModal()">
+            <span class="gowa-action-icon">💬</span>
+            <span class="gowa-action-label">Chat list</span>
+            <span class="gowa-action-desc">Browse conversations with search and pagination</span>
+        </button>
+
+        <div v-if="embedded" class="gowa-chat-list-embedded">
+            <div class="gowa-form-row">
+                <div class="gowa-form-field">
+                    <label class="gowa-field-label">Search</label>
+                    <input type="text" class="gowa-input" placeholder="Name or JID…" v-model="searchQuery" @keyup.enter="searchChats">
+                </div>
+                <label class="gowa-check"><input type="checkbox" v-model="includeMediaChats" @change="searchChats"> Media only</label>
+                <div class="gowa-form-field">
+                    <label class="gowa-field-label">Archive</label>
+                    <select class="gowa-input" v-model="archiveFilter" @change="searchChats">
+                        <option value="">All</option>
+                        <option value="true">Archived</option>
+                        <option value="false">Active</option>
+                    </select>
+                </div>
+                <button type="button" class="gowa-btn gowa-btn-primary" @click="searchChats">Search</button>
+            </div>
+
+            <div v-if="loading" class="gowa-loading">Loading chats…</div>
+            <div v-else-if="!filteredChats.length" class="gowa-empty">No chats found</div>
+            <div v-else class="gowa-table-wrap">
+                <table class="gowa-table gowa-table-clickable">
+                    <thead><tr><th>Name</th><th>Type</th><th>JID</th><th>Last message</th></tr></thead>
+                    <tbody>
+                        <tr v-for="chat in filteredChats" :key="chat.jid"
+                            :class="{ active: selectedChatJid === chat.jid }"
+                            @click="selectChat(chat.jid)">
+                            <td>{{ chat.name || 'Unknown' }}</td>
+                            <td><span class="gowa-badge">{{ formatJid(chat.jid) }}</span></td>
+                            <td><code>{{ chat.jid }}</code></td>
+                            <td class="gowa-text-muted">{{ formatTimestamp(chat.last_message_time) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="gowa-pagination" v-if="totalPages > 1">
+                <button type="button" class="gowa-btn gowa-btn-sm" :disabled="currentPage === 1" @click="prevPage">Prev</button>
+                <span class="gowa-text-muted">Page {{ currentPage }} / {{ totalPages }}</span>
+                <button type="button" class="gowa-btn gowa-btn-sm" :disabled="currentPage === totalPages" @click="nextPage">Next</button>
             </div>
         </div>
-    </div>
 
-    <!--  Modal ChatList  -->
-    <div class="ui large modal" id="modalChatList">
+        <div v-if="!embedded" class="ui large modal" id="modalChatList">
         <i class="close icon"></i>
         <div class="header">
             <i class="comments icon"></i>
@@ -233,6 +276,7 @@ export default {
         </div>
         <div class="actions">
             <div class="ui approve button">Close</div>
+        </div>
         </div>
     </div>
     `

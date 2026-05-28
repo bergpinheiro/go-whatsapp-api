@@ -1,7 +1,7 @@
 import FormRecipient from "./generic/FormRecipient.js";
 
 export default {
-    name: 'Message',
+    name: 'MessageRevoke',
     components: {
         FormRecipient
     },

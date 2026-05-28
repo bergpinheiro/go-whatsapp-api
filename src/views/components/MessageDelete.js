@@ -1,7 +1,7 @@
 import FormRecipient from "./generic/FormRecipient.js";
 
 export default {
-    name: 'DeleteMessage',
+    name: 'MessageDelete',
     components: {
         FormRecipient
     },

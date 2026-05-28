@@ -1,5 +1,8 @@
 export default {
     name: 'AuthPanel',
+    props: {
+        hideAuth: { type: Boolean, default: false },
+    },
     data() {
         return {
             apiKeyInput: '',
@@ -229,6 +232,7 @@ export default {
         },
     },
     updated() {
+        if (this.hideAuth) return;
         this.$nextTick(() => {
             $('.account-keys-accordion').accordion();
         });
@@ -240,188 +244,111 @@ export default {
         }
     },
     template: `
-    <div class="platform-panel">
-        <div class="ui stackable grid">
-            <div class="eleven wide column">
-                <div class="ui segment">
-                    <h3 class="ui header">
-                        <i class="key icon"></i>
-                        <div class="content">
-                            Authentication
-                            <div class="sub header">Global, account, or session API key via X-API-Key.</div>
-                        </div>
-                    </h3>
-                    <div class="ui form">
-                        <div class="field">
-                            <label>API Key</label>
-                            <div class="ui action input fluid">
-                                <input type="password" v-model="apiKeyInput" placeholder="gowa_glb_... / gowa_acc_... / gowa_ses_...">
-                                <button class="ui primary button" type="button" :class="{loading: loadingProfile}" @click="saveApiKey">Save</button>
-                                <button class="ui button" type="button" @click="clearApiKey">Clear</button>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="ui message" :class="isAuthenticated ? 'positive' : 'warning'">
-                        <div class="header" v-if="isAuthenticated">Connected as {{ keyTypeLabel }} key</div>
-                        <div class="header" v-else>No API key configured</div>
-                        <div v-if="isAuthenticated" class="ui list">
-                            <div class="item" v-if="profile.key_id"><b>Key ID:</b> <code>{{ profile.key_id }}</code></div>
-                            <div class="item" v-if="profile.account_id"><b>Account ID:</b> <code>{{ profile.account_id }}</code></div>
-                            <div class="item" v-if="profile.device_id"><b>Device ID:</b> <code>{{ profile.device_id }}</code></div>
-                            <div class="item" v-if="profile.account"><b>Account:</b> {{ profile.account.name }} ({{ profile.account.slug }})</div>
-                        </div>
-                        <p v-else>Paste your API key and click Save to unlock platform features.</p>
-                    </div>
-                </div>
+    <div class="gowa-admin">
+        <div v-if="!hideAuth" class="gowa-panel">
+            <h2 class="gowa-panel-title">Authentication</h2>
+            <p class="gowa-panel-desc">Global, account, or session API key via <code>X-API-Key</code>.</p>
+            <div class="gowa-auth-input-row">
+                <input type="password" class="gowa-auth-input" v-model="apiKeyInput" placeholder="gowa_glb_... / gowa_acc_... / gowa_ses_...">
+                <button type="button" class="gowa-btn gowa-btn-primary" :disabled="loadingProfile" @click="saveApiKey">Save</button>
+                <button type="button" class="gowa-btn" @click="clearApiKey">Clear</button>
             </div>
-            <div class="five wide column" v-if="isGlobalKey">
-                <div class="ui segment">
-                    <h4 class="ui header">
-                        <i class="building icon"></i>
-                        <div class="content">Accounts</div>
-                    </h4>
-                    <p class="ui tiny text">Create accounts, then generate an account API key below.</p>
-                    <div class="ui form">
-                        <div class="field">
-                            <label>Name</label>
-                            <input type="text" v-model="newAccount.name" @input="onAccountNameInput" placeholder="My Company">
-                        </div>
-                        <div class="field">
-                            <label>Slug</label>
-                            <input type="text" v-model="newAccount.slug" placeholder="my-company">
-                        </div>
-                        <div class="field">
-                            <label>Max devices</label>
-                            <input type="number" min="1" v-model.number="newAccount.max_devices">
-                        </div>
-                        <button class="ui teal button fluid" :class="{loading: creatingAccount}" @click="createAccount">
-                            Create account
-                        </button>
-                    </div>
-                    <div class="ui divider"></div>
-                    <div class="ui relaxed divided list" v-if="accounts.length">
-                        <div class="item" v-for="acc in accounts" :key="acc.id">
-                            <div class="content">
-                                <div class="header">{{ acc.name }}</div>
-                                <div class="description">
-                                    <code>{{ acc.id }}</code><br>
-                                    slug: {{ acc.slug }} · max: {{ acc.max_devices }}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="ui message" v-else-if="!loadingAccounts">No accounts yet.</div>
-                    <div class="ui active inline loader" v-if="loadingAccounts"></div>
+            <div v-if="isAuthenticated" class="gowa-auth-profile" style="margin-top:0.75rem;">
+                <div><span>Connected as</span><code>{{ keyTypeLabel }} key</code></div>
+                <div v-if="profile.key_id"><span>Key ID</span><code>{{ profile.key_id }}</code></div>
+            </div>
+            <div v-else class="gowa-alert gowa-alert-warning" style="margin-top:0.75rem;margin-bottom:0;">Paste your API key and click Save.</div>
+        </div>
+
+        <div class="gowa-admin-grid" v-if="isGlobalKey">
+            <div class="gowa-panel">
+                <h2 class="gowa-panel-title">Accounts</h2>
+                <p class="gowa-panel-desc">Create accounts, then generate account API keys below.</p>
+                <div class="gowa-form-stack">
+                    <label class="gowa-field-label">Name</label>
+                    <input type="text" class="gowa-input" v-model="newAccount.name" @input="onAccountNameInput" placeholder="My Company">
+                    <label class="gowa-field-label">Slug</label>
+                    <input type="text" class="gowa-input" v-model="newAccount.slug" placeholder="my-company">
+                    <label class="gowa-field-label">Max devices</label>
+                    <input type="number" min="1" class="gowa-input gowa-input-sm" v-model.number="newAccount.max_devices">
+                    <button type="button" class="gowa-btn gowa-btn-primary" :disabled="creatingAccount" @click="createAccount">
+                        {{ creatingAccount ? 'Creating…' : 'Create account' }}
+                    </button>
                 </div>
+                <div class="gowa-account-list" v-if="accounts.length">
+                    <div v-for="acc in accounts" :key="acc.id" class="gowa-account-item">
+                        <strong>{{ acc.name }}</strong>
+                        <span class="gowa-text-muted">{{ acc.slug }} · max {{ acc.max_devices }}</span>
+                        <code>{{ acc.id }}</code>
+                    </div>
+                </div>
+                <p v-else-if="!loadingAccounts" class="gowa-text-muted">No accounts yet.</p>
             </div>
         </div>
 
-        <div class="ui segment" v-if="isGlobalKey || isAccountKey">
-            <h3 class="ui header">
-                <i class="id badge icon"></i>
-                <div class="content">
-                    Account API keys
-                    <div class="sub header">
-                        <span v-if="isGlobalKey">Generate <code>gowa_acc_...</code> keys per account. Plaintext is shown once.</span>
-                        <span v-else>Your account keys (only a global key can create new ones).</span>
+        <div class="gowa-panel" v-if="isGlobalKey || isAccountKey">
+            <h2 class="gowa-panel-title">Account API keys</h2>
+            <p class="gowa-panel-desc" v-if="isGlobalKey">Generate <code>gowa_acc_...</code> keys per account. Plaintext is shown once.</p>
+            <p class="gowa-panel-desc" v-else>Your account keys.</p>
+
+            <div class="gowa-alert gowa-alert-info" v-if="createdAccountKey">
+                <strong>New key for {{ accountNameById(createdAccountKey.accountId) }}</strong>
+                <p>Copy and store securely — it won't be shown again.</p>
+                <div class="gowa-auth-input-row">
+                    <input type="text" class="gowa-auth-input" readonly :value="createdAccountKey.apiKey">
+                    <button type="button" class="gowa-btn" @click="copyText(createdAccountKey.apiKey)">Copy</button>
+                    <button type="button" class="gowa-btn gowa-btn-primary" @click="useCreatedAccountKey">Use key</button>
+                </div>
+            </div>
+
+            <div v-if="loadingAccountKeys" class="gowa-loading">Loading keys…</div>
+
+            <div v-else-if="isGlobalKey && accounts.length" class="gowa-keys-by-account">
+                <div v-for="acc in accounts" :key="acc.id" class="gowa-keys-account-block">
+                    <h3 class="gowa-panel-subtitle">{{ acc.name }} <span class="gowa-badge">{{ keysForAccount(acc.id).length }} key(s)</span></h3>
+                    <div class="gowa-form-row">
+                        <div class="gowa-form-field">
+                            <label class="gowa-field-label">Key name (optional)</label>
+                            <input type="text" class="gowa-input" :value="accountKeyName(acc.id)" @input="setAccountKeyName(acc.id, $event.target.value)" placeholder="Production integration">
+                        </div>
+                        <div class="gowa-form-actions">
+                            <button type="button" class="gowa-btn gowa-btn-primary" :disabled="creatingAccountKeyFor === acc.id" @click="createAccountKey(acc.id)">
+                                {{ creatingAccountKeyFor === acc.id ? 'Generating…' : 'Generate key' }}
+                            </button>
+                        </div>
                     </div>
-                </div>
-            </h3>
-
-            <div class="ui positive message" v-if="createdAccountKey">
-                <div class="header">New account key for {{ accountNameById(createdAccountKey.accountId) }}</div>
-                <p>Copy and store it securely. It will not be shown again.</p>
-                <div class="ui action input fluid">
-                    <input type="text" readonly :value="createdAccountKey.apiKey">
-                    <button type="button" class="ui button" @click="copyText(createdAccountKey.apiKey)">Copy</button>
-                    <button type="button" class="ui primary button" @click="useCreatedAccountKey">Use this key</button>
-                </div>
-            </div>
-
-            <div class="ui active inline loader" v-if="loadingAccountKeys"></div>
-
-            <div v-else-if="isGlobalKey && accounts.length">
-                <div class="ui styled accordion fluid account-keys-accordion">
-                    <template v-for="acc in accounts" :key="acc.id">
-                        <div class="title">
-                            <i class="dropdown icon"></i>
-                            {{ acc.name }}
-                            <span class="ui mini label">{{ keysForAccount(acc.id).length }} key(s)</span>
-                        </div>
-                        <div class="content">
-                            <div class="ui form">
-                                <div class="two fields">
-                                    <div class="field">
-                                        <label>Key name (optional)</label>
-                                        <input type="text"
-                                               :value="accountKeyName(acc.id)"
-                                               @input="setAccountKeyName(acc.id, $event.target.value)"
-                                               placeholder="Production integration">
-                                    </div>
-                                    <div class="field">
-                                        <label>&nbsp;</label>
-                                        <button type="button"
-                                                class="ui teal button"
-                                                :class="{loading: creatingAccountKeyFor === acc.id}"
-                                                @click="createAccountKey(acc.id)">
-                                            Generate account API key
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                            <table class="ui celled compact table" v-if="keysForAccount(acc.id).length">
-                                <thead>
-                                    <tr>
-                                        <th>Name</th>
-                                        <th>Prefix</th>
-                                        <th>Created</th>
-                                        <th></th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr v-for="key in keysForAccount(acc.id)" :key="key.id">
-                                        <td>{{ key.name || '—' }}</td>
-                                        <td><code>{{ key.key_prefix }}</code></td>
-                                        <td>{{ key.created_at }}</td>
-                                        <td>
-                                            <button type="button" class="ui mini red button" @click="revokeAccountKey(key.id)">Revoke</button>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                            <div class="ui message" v-else>No keys for this account yet.</div>
-                        </div>
-                    </template>
+                    <div class="gowa-table-wrap" v-if="keysForAccount(acc.id).length">
+                        <table class="gowa-table">
+                            <thead><tr><th>Name</th><th>Prefix</th><th>Created</th><th></th></tr></thead>
+                            <tbody>
+                                <tr v-for="key in keysForAccount(acc.id)" :key="key.id">
+                                    <td>{{ key.name || '—' }}</td>
+                                    <td><code>{{ key.key_prefix }}</code></td>
+                                    <td>{{ key.created_at }}</td>
+                                    <td><button type="button" class="gowa-btn gowa-btn-sm gowa-btn-danger" @click="revokeAccountKey(key.id)">Revoke</button></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p v-else class="gowa-text-muted">No keys for this account yet.</p>
                 </div>
             </div>
 
-            <table class="ui celled compact table" v-else-if="visibleAccountKeys.length">
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>Prefix</th>
-                        <th>Account</th>
-                        <th>Created</th>
-                        <th v-if="isGlobalKey"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="key in visibleAccountKeys" :key="key.id">
-                        <td>{{ key.name || '—' }}</td>
-                        <td><code>{{ key.key_prefix }}</code></td>
-                        <td><code>{{ key.account_id }}</code></td>
-                        <td>{{ key.created_at }}</td>
-                        <td v-if="isGlobalKey">
-                            <button type="button" class="ui mini red button" @click="revokeAccountKey(key.id)">Revoke</button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <div class="ui message" v-else-if="!loadingAccountKeys">
-                No account API keys yet.
-                <span v-if="isGlobalKey"> Create an account above, then generate a key.</span>
+            <div class="gowa-table-wrap" v-else-if="visibleAccountKeys.length">
+                <table class="gowa-table">
+                    <thead><tr><th>Name</th><th>Prefix</th><th>Account</th><th>Created</th><th v-if="isGlobalKey"></th></tr></thead>
+                    <tbody>
+                        <tr v-for="key in visibleAccountKeys" :key="key.id">
+                            <td>{{ key.name || '—' }}</td>
+                            <td><code>{{ key.key_prefix }}</code></td>
+                            <td><code>{{ key.account_id }}</code></td>
+                            <td>{{ key.created_at }}</td>
+                            <td v-if="isGlobalKey"><button type="button" class="gowa-btn gowa-btn-sm gowa-btn-danger" @click="revokeAccountKey(key.id)">Revoke</button></td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
+            <p v-else-if="!loadingAccountKeys" class="gowa-text-muted">No account API keys yet.</p>
         </div>
     </div>
     `

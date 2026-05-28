@@ -1,5 +1,5 @@
 export default {
-    name: 'ManageGroupParticipants',
+    name: 'GroupAddParticipants',
     data() {
         return {
             loading: false,

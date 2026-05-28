@@ -1,3 +1,5 @@
+import { formatDateTime } from '../layout/format.js';
+
 export default {
     name: 'GroupInfoFromLink',
     data() {
@@ -68,7 +70,7 @@ export default {
         },
         formatDate(dateString) {
             if (!dateString) return 'N/A';
-            return moment(dateString).format('YYYY-MM-DD HH:mm');
+            return formatDateTime(dateString, 'short');
         },
         closeModal() {
             $('#modalGroupInfoFromLink').modal('hide');

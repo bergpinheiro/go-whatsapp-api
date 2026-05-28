@@ -1,5 +1,5 @@
 export default {
-    name: 'JoinGroupWithLink',
+    name: 'GroupJoinWithLink',
     data() {
         return {
             loading: false,

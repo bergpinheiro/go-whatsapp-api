@@ -1,0 +1,324 @@
+/* Flat, clean overrides for legacy Semantic/Fomantic markup used by existing components */
+
+.ui.card,
+.card.blue,
+.card.green,
+.card.teal,
+.card.orange,
+.card.purple,
+.card.red,
+.card.yellow,
+.card.olive {
+    border-radius: var(--radius) !important;
+    border: 1px solid var(--border) !important;
+    box-shadow: var(--shadow-sm) !important;
+    background: var(--surface) !important;
+    color: var(--text) !important;
+    transition: border-color 0.15s ease, background 0.15s ease;
+    cursor: pointer;
+    min-height: 96px;
+    padding: 0 !important;
+}
+
+.gowa-action-grid > .ui.card,
+.gowa-action-grid > .card,
+.gowa-action-grid > .blue.card,
+.gowa-action-grid > .green.card,
+.gowa-action-grid > .red.card,
+.gowa-action-grid > .purple.card,
+.gowa-action-grid > .olive.card,
+.gowa-action-grid > .orange.card,
+.gowa-action-grid > .teal.card,
+.gowa-action-grid > .yellow.card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    padding: 1rem !important;
+    text-align: left;
+}
+
+.gowa-action-grid .ui.card .header,
+.gowa-action-grid .card .header {
+    font-size: 0.875rem !important;
+    font-weight: 600 !important;
+}
+
+.gowa-action-grid .ui.card .description,
+.gowa-action-grid .card .description {
+    font-size: 0.75rem !important;
+    line-height: 1.4;
+}
+
+.ui.card,
+.card.blue,
+.card.green,
+.card.teal,
+.card.orange,
+.card.purple,
+.card.red,
+.card.yellow {
+    border-radius: var(--radius) !important;
+    border: 1px solid var(--border) !important;
+    box-shadow: var(--shadow-sm) !important;
+    background: var(--surface) !important;
+    color: var(--text) !important;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.ui.card:hover,
+.card.blue:hover,
+.card.green:hover {
+    border-color: var(--brand-500) !important;
+    background: var(--surface-hover) !important;
+}
+
+.ui.card .header,
+.card .header {
+    color: var(--text) !important;
+    font-weight: 600 !important;
+}
+
+.ui.card .description,
+.card .description {
+    color: var(--text-muted) !important;
+}
+
+.ui.ribbon.label,
+.ui.right.ribbon.label {
+    display: none !important;
+}
+
+.ui.segment,
+.platform-panel .ui.segment {
+    border-radius: var(--radius) !important;
+    border: 1px solid var(--border) !important;
+    box-shadow: none !important;
+    background: var(--surface) !important;
+    color: var(--text) !important;
+}
+
+.ui.header,
+.ui.header .content,
+.ui.header .sub.header {
+    color: var(--text) !important;
+}
+
+.ui.header .sub.header {
+    color: var(--text-muted) !important;
+}
+
+.ui.form .field > label {
+    color: var(--text-muted) !important;
+    font-size: 0.8125rem !important;
+    font-weight: 500 !important;
+}
+
+.ui.form input:not([type]),
+.ui.form input[type="text"],
+.ui.form input[type="password"],
+.ui.form input[type="number"],
+.ui.form input[type="email"],
+.ui.form input[type="url"],
+.ui.form textarea,
+.ui.form select,
+.ui.input > input {
+    border-radius: var(--radius) !important;
+    border: 1px solid var(--border-strong) !important;
+    background: var(--bg-elevated) !important;
+    color: var(--text) !important;
+}
+
+.ui.form input:focus,
+.ui.form textarea:focus,
+.ui.form select:focus {
+    border-color: var(--brand-500) !important;
+}
+
+.ui.button,
+.ui.primary.button,
+.ui.positive.button,
+.ui.approve.button {
+    border-radius: var(--radius) !important;
+    box-shadow: none !important;
+    font-weight: 500 !important;
+}
+
+.ui.primary.button,
+.ui.positive.button,
+.ui.approve.positive.button {
+    background: var(--brand-600) !important;
+    color: #fff !important;
+}
+
+.ui.primary.button:hover,
+.ui.positive.button:hover {
+    background: var(--brand-700) !important;
+}
+
+.ui.button:not(.primary):not(.positive):not(.negative) {
+    background: var(--surface-hover) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--border) !important;
+}
+
+.ui.message,
+.ui.info.message,
+.ui.warning.message,
+.ui.positive.message,
+.ui.negative.message {
+    border-radius: var(--radius) !important;
+    box-shadow: none !important;
+    border: 1px solid var(--border) !important;
+    background: var(--surface) !important;
+    color: var(--text) !important;
+}
+
+.ui.info.message { border-left: 3px solid var(--brand-500) !important; }
+.ui.warning.message { border-left: 3px solid var(--warning) !important; }
+.ui.positive.message { border-left: 3px solid var(--success) !important; }
+.ui.negative.message { border-left: 3px solid var(--danger) !important; }
+
+.ui.modal {
+    display: none !important;
+    position: fixed !important;
+    z-index: 10001 !important;
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    max-width: min(640px, calc(100vw - 2rem)) !important;
+    width: 100% !important;
+    margin: 0 !important;
+    border-radius: var(--radius) !important;
+}
+
+.ui.modal.visible,
+.ui.modal.active {
+    display: block !important;
+}
+
+.ui.dimmer {
+    display: none !important;
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 10000 !important;
+}
+
+.ui.dimmer.active,
+.ui.dimmer.visible {
+    display: block !important;
+}
+
+.gowa-legacy-modal-backdrop {
+    align-items: center;
+    justify-content: center;
+}
+
+.gowa-legacy-modal-backdrop .ui.modal.gowa-legacy-modal-open {
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+    transform: none !important;
+    display: block !important;
+    width: min(640px, calc(100vw - 2rem)) !important;
+    max-height: calc(100vh - 2rem);
+    overflow: auto;
+    margin: auto;
+}
+
+.gowa-legacy-modal-backdrop .ui.modal.gowa-legacy-modal-open.large,
+.gowa-legacy-modal-backdrop .ui.large.modal.gowa-legacy-modal-open {
+    width: min(920px, calc(100vw - 2rem)) !important;
+}
+
+.ui.modal {
+    border-radius: var(--radius) !important;
+}
+
+.ui.modal > .header {
+    background: var(--surface) !important;
+    color: var(--text) !important;
+    border-bottom: 1px solid var(--border) !important;
+}
+
+.ui.modal > .content,
+.ui.modal > .actions {
+    background: var(--surface) !important;
+    color: var(--text) !important;
+}
+
+.ui.modal > .actions {
+    border-top: 1px solid var(--border) !important;
+}
+
+.ui.dimmer {
+    background: var(--overlay) !important;
+}
+
+.ui.table {
+    border-radius: var(--radius) !important;
+    border: 1px solid var(--border) !important;
+    background: var(--surface) !important;
+    color: var(--text) !important;
+}
+
+.ui.table thead th {
+    background: var(--surface-hover) !important;
+    color: var(--text-muted) !important;
+}
+
+.ui.divider,
+.ui.horizontal.divider {
+    display: none !important;
+}
+
+.ui.toggle.checkbox label,
+.ui.checkbox label {
+    color: var(--text) !important;
+}
+
+.ui.list .item,
+.ui.list .item .header {
+    color: var(--text) !important;
+}
+
+code {
+    background: var(--surface-hover);
+    color: var(--brand-700);
+    padding: 0.1em 0.35em;
+    border-radius: var(--radius);
+    font-size: 0.875em;
+}
+
+html.dark code {
+    color: var(--brand-100);
+}
+
+.dataTables_wrapper {
+    color: var(--text) !important;
+    font-size: 0.875rem;
+}
+
+table.dataTable {
+    border-collapse: collapse !important;
+}
+
+table.dataTable thead th {
+    border-bottom: 1px solid var(--border) !important;
+}
+
+table.dataTable tbody td {
+    border-top: 1px solid var(--border) !important;
+}
+
+.ui.action.input .button {
+    border-radius: 0 var(--radius) var(--radius) 0 !important;
+}
+
+.ui.accordion .title {
+    color: var(--text) !important;
+}
+
+.ui.accordion .content {
+    color: var(--text-muted) !important;
+}

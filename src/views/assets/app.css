@@ -1,339 +1,34 @@
-:root {
-    --primary-color: #00ADD8; /* Golang's brand blue */
-    --secondary-color: #007d9c; /* Golang's darker blue */
-    --tertiary-color: #004d5f; /* Golang's darkest blue */
-    --background-color: #f8fbff; /* Light blue background */
-    --card-hover-color: #ffffff;
-    --text-color: #111B21; /* Keep text readable */
-    --gradient-start: #00ADD8;
-    --gradient-end: #007d9c;
-    --message-background: #FFFFFF;
-    --success-blue: #00ADD8;
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
 }
 
-body {
-    background-color: var(--background-color) !important;
-    color: var(--text-color) !important;
-    font-family: "Helvetica Neue", "Helvetica Neue", Helvetica, Arial, sans-serif !important;
+html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
 }
 
-.container {
-    padding: 2em 1em !important;
-    max-width: 1400px !important;
-    margin: 0 auto !important;
+#app {
+    min-height: 100vh;
 }
 
-.main-header {
-    background: var(--primary-color) !important;
-    color: white !important;
-    padding: 1.5em 2em !important;
-    border-radius: 24px !important;
-    margin-bottom: 2em !important;
-    box-shadow:
-        0 20px 40px rgba(0, 173, 216, 0.2),
-        inset 0 0 80px rgba(255, 255, 255, 0.15) !important;
-    position: relative;
-    overflow: hidden;
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    transition: all 0.3s ease-in-out;
-}
-
-.main-header::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: 
-        radial-gradient(
-            circle at top right,
-            rgba(255,255,255,0.2) 0%,
-            rgba(255,255,255,0) 60%
-        ),
-        linear-gradient(
-            45deg,
-            rgba(255,255,255,0.1) 0%,
-            rgba(255,255,255,0) 70%
-        );
-    opacity: 0.8;
-    z-index: 1;
-}
-
-.main-header::after {
-    content: '';
-    position: absolute;
-    top: -50%;
-    left: -50%;
-    right: -50%;
-    bottom: -50%;
-    background: 
-        radial-gradient(
-            circle,
-            rgba(255,255,255,0.1) 0%,
-            transparent 70%
-        );
-    animation: rotate 20s linear infinite;
-    z-index: 0;
-}
-
-@keyframes rotate {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-}
-
-.main-header .ui.header {
-    position: relative;
-    z-index: 2;
-    margin: 0 !important;
-    font-weight: 700 !important;
-    font-size: clamp(1.5em, 3vw, 1.8em) !important;
-    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2) !important;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    letter-spacing: 0.5px;
-}
-
-.main-header .title-container {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    width: 100%;
-    color: white;
-}
-
-.main-header .title-container img {
-    width: 2.2em;
-    height: 2.2em;
-    background: white;
-    padding: 0.2em;
-    border-radius: 8px;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
-}
-
-/* Platform dashboard */
-.platform-panel .ui.segment {
-    margin-bottom: 1em;
-}
-
-.device-settings-accordion .ui.labels .label {
-    cursor: pointer;
-    margin-bottom: 0.35em;
-}
-
-.device-settings-accordion .content {
-    padding-top: 0.5em !important;
-}
-
-.ui.form select.ui.dropdown {
-    width: 100%;
-    padding: 0.65em 1em;
-    border: 1px solid rgba(34, 36, 38, 0.15);
-    border-radius: 0.28571429rem;
-    background: #fff;
-}
-
-.main-header .title-container span {
-    flex: 1;
-    text-align: center;
-}
-
-.main-header .title-container img {
-    animation: float 4s ease-in-out infinite;
-    backdrop-filter: blur(5px);
-    transition: all 0.3s ease;
-}
-
-.main-header .title-container img:hover {
-    transform: scale(1.1);
-}
-
-.main-header .version-label {
-    margin-top: 4px !important;
-    background: rgba(255,255,255,0.12);
-    color: white;
-    font-size: 0.5em;
-    padding: 4px 10px;
-    border-radius: 12px;
-    backdrop-filter: blur(4px);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    transition: all 0.25s ease;
-    letter-spacing: 0.5px;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-}
-
-.main-header .version-label:hover {
-    background: rgba(255,255,255,0.2);
-    transform: translateY(-2px);
-}
-
-@media (min-width: 768px) {
-    .main-header {
-        padding: 2em !important;
-    }
-
-    .main-header .ui.header {
-        flex-direction: column;
-    }
-
-    .main-header .version-label {
-        margin-top: 4px !important;
-    }
-}
-
-@keyframes float {
-    0% { transform: translateY(0px) rotate(0deg); }
-    50% { transform: translateY(-8px) rotate(5deg); }
-    100% { transform: translateY(0px) rotate(0deg); }
-}
-
-.ui.header {
-    font-weight: 600 !important;
-    color: var(--text-color) !important;
-}
-
-.ui.cards > .card {
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.05) !important;
-    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
-    border-radius: 16px !important;
-    margin: 0.7em !important;
-    background-color: var(--message-background) !important;
-    border: 1px solid rgba(0, 173, 216, 0.1);
-}
-
-.ui.cards > .card:hover {
-    transform: translateY(-8px) !important;
-    box-shadow: 0 12px 24px rgba(0, 173, 216, 0.15) !important;
-    background-color: var(--card-hover-color) !important;
-}
-
-.ui.horizontal.divider {
-    font-size: 1.3em !important;
-    color: var(--secondary-color) !important;
-    margin: 2.5em 0 !important;
-    font-weight: 700 !important;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-}
-
-.ui.success.message {
-    border-radius: 16px !important;
-    box-shadow: 0 4px 8px rgba(0, 173, 216, 0.1) !important;
-    border: 1px solid rgba(0, 173, 216, 0.2) !important;
-    background-color: rgba(230, 248, 255, 0.8) !important;
-    color: var(--success-blue) !important;
-    animation: slideIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    backdrop-filter: blur(10px);
-}
-
-@keyframes slideIn {
-    from { transform: translateX(-30px); opacity: 0; }
-    to { transform: translateX(0); opacity: 1; }
-}
-
-.ui.button {
-    border-radius: 12px !important;
-    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
-    /* background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%) !important; */
-    /* background: var(--primary-color) !important; */
-    color: white !important;
-    font-weight: 600 !important;
-    letter-spacing: 0.5px;
-}
-
-.ui.button:hover {
-    transform: translateY(-3px) !important;
-    box-shadow: 0 8px 16px rgba(0, 173, 216, 0.2) !important;
-    filter: brightness(0.95);
-}
-
-.ui.form input, .ui.form textarea {
-    border-radius: 12px !important;
-    border: 2px solid rgba(0, 173, 216, 0.1) !important;
-    transition: all 0.3s ease;
-}
-
-.ui.form input:focus, .ui.form textarea:focus {
-    border-color: var(--primary-color) !important;
-    box-shadow: 0 0 0 3px rgba(0, 173, 216, 0.1) !important;
-}
-
-.ui.toast-container {
-    padding: 1.5em !important;
-}
-
-.ui.toast {
-    border-radius: 16px !important;
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1) !important;
-    background-color: var(--message-background) !important;
-    border: 1px solid rgba(0, 173, 216, 0.1);
-}
-
-.ui.grid {
-    margin: -0.7em !important;
-}
-
-.ui.grid > .column {
-    padding: 0.7em !important;
-}
-
-@keyframes fadeIn {
-    from { opacity: 0; transform: translateY(30px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-.ui.cards {
-    animation: fadeIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-}
-
-.ui.modal {
-    border-radius: 20px !important;
-    background-color: var(--message-background) !important;
-    overflow: hidden;
-}
-
-.ui.modal > .header {
-    border-radius: 20px 20px 0 0 !important;
-    background: var(--gradient-start) !important;
-    color: white !important;
-    padding: 1.5em !important;
-}
-
-.ui.modal > .actions {
-    border-radius: 0 0 20px 20px !important;
-    background-color: rgba(248, 248, 248, 0.8) !important;
-    backdrop-filter: blur(10px);
-}
-
-.ui.modal > .actions > .ui.button {
-    background: var(--primary-color) !important;
-    color: white !important;
-    font-weight: 600 !important;
-    letter-spacing: 0.5px;
-}
-
-/* Splash Screen Styles */
 #splash-screen {
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(135deg, #00ADD8 0%, #007d9c 100%);
+    inset: 0;
+    z-index: 9999;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    z-index: 9999;
-    transition: opacity 0.5s ease-in-out;
-    color: white;
-    box-sizing: border-box;
-    padding: 0;
-    margin: 0;
+    gap: 1rem;
+    background: var(--bg);
+    transition: opacity 0.3s ease;
 }
 
 #splash-screen.fade-out {
@@ -342,74 +37,1322 @@ body {
 }
 
 .splash-icon {
-    width: 5em;
-    height: 5em;
-    margin: 0;
-    animation: bounce 2s infinite, glassShimmer 4s ease-in-out infinite;
-    border-radius: 20px;
-    display: block;
-    object-fit: cover;
-    object-position: center;
-    position: relative;
-    z-index: 2;
-    background: white;
-    padding: 0.5em;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    width: 48px;
+    height: 48px;
 }
 
 .splash-title {
-    font-size: 2em;
-    font-weight: bold;
-    margin: 20px 0 10px 0;
-    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
-    text-align: center;
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--text);
 }
 
 .splash-spinner {
-    margin-top: 20px;
-    align-self: center;
+    width: 28px;
+    height: 28px;
+    border: 2px solid var(--border);
+    border-top-color: var(--brand-600);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
 }
 
-#splash-screen > * {
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.gowa-shell {
+    display: flex;
+    min-height: 100vh;
+}
+
+.gowa-sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: var(--overlay);
+}
+
+.gowa-sidebar-backdrop.open {
+    display: block;
+}
+
+.gowa-sidebar {
+    width: 240px;
+    flex-shrink: 0;
+    background: var(--sidebar-bg);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    z-index: 50;
+}
+
+.gowa-sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 1rem 1rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.gowa-sidebar-brand img {
+    width: 28px;
+    height: 28px;
+}
+
+.gowa-sidebar-brand span {
+    font-weight: 600;
+    font-size: 0.9375rem;
+}
+
+.gowa-sidebar-brand small {
+    display: block;
+    color: var(--text-subtle);
+    font-size: 0.6875rem;
+    font-weight: 500;
+}
+
+.gowa-nav {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.75rem 0.5rem;
+}
+
+.gowa-nav-section {
+    margin-bottom: 1rem;
+}
+
+.gowa-nav-label {
+    padding: 0.25rem 0.625rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-subtle);
+}
+
+.gowa-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.5rem 0.625rem;
+    margin-bottom: 1px;
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 0.875rem;
+    font-weight: 500;
+    border-radius: var(--radius);
+    border: 1px solid transparent;
+}
+
+.gowa-nav-link:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+}
+
+.gowa-nav-link.active {
+    background: rgba(0, 173, 216, 0.1);
+    color: var(--brand-700);
+    border-color: rgba(0, 173, 216, 0.25);
+}
+
+.gowa-nav-link-highlight:not(.active) {
+    color: var(--brand-600);
+    border-color: rgba(0, 173, 216, 0.2);
+}
+
+.gowa-auth-panel {
+    margin-bottom: 1rem;
+}
+
+.gowa-auth-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.gowa-auth-subtitle {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+}
+
+.gowa-auth-hints {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.gowa-auth-hint {
+    border: 1px solid var(--border);
+    background: var(--surface-hover);
+    padding: 0.75rem;
+    border-radius: var(--radius);
+}
+
+.gowa-auth-hint.active {
+    border-color: var(--brand-500);
+}
+
+.gowa-auth-hint-title {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.75rem;
+    color: var(--brand-700);
+    margin-bottom: 0.25rem;
+}
+
+html.dark .gowa-auth-hint-title {
+    color: var(--brand-100);
+}
+
+.gowa-auth-hint-label {
+    font-weight: 600;
+    font-size: 0.875rem;
+    margin-bottom: 0.125rem;
+}
+
+.gowa-auth-hint-desc {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
+.gowa-auth-form {
+    margin-bottom: 0.75rem;
+}
+
+.gowa-auth-label {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    margin-bottom: 0.375rem;
+}
+
+.gowa-auth-input-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.gowa-auth-input {
+    flex: 1 1 280px;
+    min-width: 0;
+    padding: 0.5rem 0.625rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--bg-elevated);
+    color: var(--text);
+    font-size: 0.875rem;
+}
+
+.gowa-auth-profile {
+    display: grid;
+    gap: 0.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.8125rem;
+}
+
+.gowa-auth-profile div {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.gowa-auth-profile span {
+    min-width: 88px;
+    color: var(--text-muted);
+}
+
+html.dark .gowa-nav-link.active {
+    color: var(--brand-100);
+}
+
+.gowa-nav-link svg {
+    width: 16px;
+    height: 16px;
     flex-shrink: 0;
 }
 
-@keyframes bounce {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-20px); }
+.gowa-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
 }
 
-@keyframes glassShimmer {
-    0%, 100% {
-        filter: drop-shadow(0 8px 32px rgba(0, 0, 0, 0.15)) brightness(1);
+.gowa-topbar {
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0 1rem;
+    background: var(--topbar-bg);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 30;
+}
+
+.gowa-topbar-title {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.gowa-content {
+    flex: 1;
+    padding: 1rem;
+    max-width: 1400px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+.gowa-page-header {
+    margin-bottom: 1rem;
+}
+
+.gowa-page-header h1 {
+    margin: 0 0 0.25rem;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.gowa-page-header p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+}
+
+.gowa-content a {
+    color: var(--brand-600);
+    text-decoration: none;
+}
+
+.gowa-content a:hover {
+    text-decoration: underline;
+}
+
+html.dark .gowa-content a {
+    color: var(--brand-100);
+}
+
+.gowa-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+.gowa-panel-title {
+    margin: 0 0 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.gowa-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 0.75rem;
+}
+
+.gowa-grid .ui.card,
+.gowa-grid .card {
+    margin: 0 !important;
+}
+
+.gowa-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 1rem;
+}
+
+.gowa-tab {
+    padding: 0.625rem 0.875rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    margin-bottom: -1px;
+}
+
+.gowa-tab:hover {
+    color: var(--text);
+}
+
+.gowa-tab.active {
+    color: var(--brand-700);
+    border-bottom-color: var(--brand-600);
+}
+
+html.dark .gowa-tab.active {
+    color: var(--brand-100);
+}
+
+.gowa-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.gowa-stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.875rem 1rem;
+}
+
+.gowa-stat-label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-bottom: 0.25rem;
+}
+
+.gowa-stat-value {
+    font-size: 1.375rem;
+    font-weight: 600;
+}
+
+.gowa-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-hover);
+    color: var(--text-muted);
+}
+
+.gowa-badge.online {
+    border-color: rgba(5, 150, 105, 0.35);
+    color: var(--success);
+}
+
+.gowa-badge.offline {
+    border-color: rgba(220, 38, 38, 0.35);
+    color: var(--danger);
+}
+
+.gowa-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding: 0.4375rem 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.gowa-btn:hover {
+    background: var(--surface-hover);
+}
+
+.gowa-btn-primary {
+    background: var(--brand-600);
+    border-color: var(--brand-600);
+    color: #fff;
+}
+
+.gowa-btn-primary:hover {
+    background: var(--brand-700);
+}
+
+.gowa-btn-icon {
+    padding: 0.4375rem;
+    min-width: 36px;
+}
+
+.gowa-select {
+    padding: 0.4375rem 0.625rem;
+    font-size: 0.8125rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--bg-elevated);
+    color: var(--text);
+    max-width: 200px;
+}
+
+.gowa-alert {
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    border-left-width: 3px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    margin-bottom: 1rem;
+    font-size: 0.875rem;
+}
+
+.gowa-alert-warning {
+    border-left-color: var(--warning);
+}
+
+.gowa-alert-info {
+    border-left-color: var(--brand-500);
+}
+
+.gowa-split {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 0.75rem;
+    align-items: start;
+}
+
+.gowa-toast-host {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-width: min(360px, calc(100vw - 2rem));
+}
+
+.gowa-toast {
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    font-size: 0.8125rem;
+    animation: toast-in 0.2s ease;
+}
+
+.gowa-toast.success { border-left: 3px solid var(--success); }
+.gowa-toast.error { border-left: 3px solid var(--danger); }
+
+.gowa-toast-title {
+    font-weight: 600;
+    margin-bottom: 0.125rem;
+}
+
+@keyframes toast-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.gowa-disabled-section {
+    opacity: 0.45;
+    pointer-events: none;
+    user-select: none;
+}
+
+@media (max-width: 1023px) {
+    .gowa-sidebar {
+        position: fixed;
+        left: 0;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
     }
-    50% {
-        filter: drop-shadow(0 12px 40px rgba(0, 0, 0, 0.2)) brightness(1.05);
+
+    .gowa-sidebar.open {
+        transform: translateX(0);
+    }
+
+    .gowa-split {
+        grid-template-columns: 1fr;
+    }
+
+    .hide-desktop {
+        display: inline-flex !important;
+    }
+
+    .hide-mobile {
+        display: none !important;
     }
 }
 
-/* Responsive splash icon design */
-@media (max-width: 768px) {
-    .splash-icon {
-        width: 5em;
-        height: 5em;
-        border-radius: 20px;
+@media (min-width: 1024px) {
+    .hide-desktop {
+        display: none !important;
     }
 }
 
-@media (max-width: 480px) {
-    .splash-icon {
-        width: 4em;
-        height: 4em;
-        border-radius: 16px;
+@media (max-width: 640px) {
+    .gowa-content {
+        padding: 0.75rem;
+    }
+
+    .gowa-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .gowa-auth-hints {
+        grid-template-columns: 1fr;
+    }
+
+    .gowa-topbar .gowa-select {
+        max-width: 120px;
+    }
+
+    .gowa-form-row {
+        flex-direction: column;
+    }
+
+    .gowa-action-grid {
+        grid-template-columns: 1fr;
     }
 }
 
-/* High-DPI/Retina display optimizations */
-@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
-    .splash-icon {
-        image-rendering: -webkit-optimize-contrast;
-        image-rendering: optimize-contrast;
-        image-rendering: crisp-edges;
+/* ——— Professional UI extensions ——— */
+
+.gowa-panel-desc {
+    margin: 0 0 1rem;
+    font-size: 0.8125rem;
+    color: var(--text-muted);
+}
+
+.gowa-panel-toolbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+
+.gowa-panel-subtitle {
+    margin: 0 0 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.gowa-panel-muted {
+    background: var(--bg-elevated);
+}
+
+.gowa-stat-value-sm {
+    font-size: 1rem !important;
+}
+
+.gowa-text-muted {
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+}
+
+.gowa-optional {
+    font-weight: 400;
+    color: var(--text-subtle);
+    font-size: 0.75rem;
+}
+
+.gowa-field-label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
+.gowa-input {
+    width: 100%;
+    padding: 0.5rem 0.625rem;
+    font-size: 0.8125rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--bg-elevated);
+    color: var(--text);
+}
+
+.gowa-input-sm {
+    max-width: 160px;
+}
+
+textarea.gowa-input {
+    resize: vertical;
+    min-height: 72px;
+}
+
+.gowa-form-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: flex-end;
+    margin-bottom: 1rem;
+}
+
+.gowa-form-field {
+    flex: 1;
+    min-width: 160px;
+}
+
+.gowa-form-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.gowa-form-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+}
+
+.gowa-btn-sm {
+    padding: 0.3125rem 0.625rem;
+    font-size: 0.75rem;
+}
+
+.gowa-btn-danger {
+    border-color: rgba(220, 38, 38, 0.45);
+    color: var(--danger);
+}
+
+.gowa-btn-danger:hover {
+    background: rgba(220, 38, 38, 0.08);
+}
+
+.gowa-badge.warning {
+    border-color: rgba(217, 119, 6, 0.35);
+    color: var(--warning);
+}
+
+.gowa-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.gowa-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+}
+
+.gowa-table th,
+.gowa-table td {
+    padding: 0.625rem 0.75rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+.gowa-table th {
+    background: var(--surface-hover);
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.gowa-table tr.active {
+    background: rgba(0, 150, 188, 0.06);
+}
+
+.gowa-table-actions {
+    display: flex;
+    gap: 0.375rem;
+    white-space: nowrap;
+}
+
+.gowa-empty,
+.gowa-loading {
+    padding: 2rem 1rem;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+}
+
+.gowa-code-block {
+    display: block;
+    padding: 0.625rem 0.75rem;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 0.8125rem;
+    word-break: break-all;
+}
+
+.gowa-action-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 0.75rem;
+}
+
+.gowa-action-grid-nav {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+
+.gowa-action-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.gowa-action-tile:hover:not(:disabled) {
+    border-color: var(--brand-500);
+    background: var(--surface-hover);
+}
+
+.gowa-action-tile:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.gowa-action-tile.danger:hover:not(:disabled) {
+    border-color: var(--danger);
+}
+
+.gowa-action-tile-link {
+    text-decoration: none;
+}
+
+.gowa-action-icon {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--brand-600);
+}
+
+html.dark .gowa-action-icon {
+    color: var(--brand-500);
+}
+
+.gowa-action-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.gowa-action-desc {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    line-height: 1.4;
+}
+
+.gowa-connection-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.gowa-connection-status {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-elevated);
+}
+
+.gowa-connection-status p {
+    margin: 0.125rem 0 0;
+    font-size: 0.8125rem;
+    color: var(--text-muted);
+}
+
+.gowa-connection-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.gowa-connection-status.online .gowa-connection-dot {
+    background: var(--success);
+    box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.2);
+}
+
+.gowa-connection-status.offline .gowa-connection-dot {
+    background: var(--text-subtle);
+}
+
+.gowa-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10050;
+    background: var(--overlay);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+}
+
+.gowa-modal {
+    width: 100%;
+    max-height: calc(100vh - 2rem);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 2px);
+    box-shadow: var(--shadow-sm);
+}
+
+.gowa-modal-sm { max-width: 420px; }
+.gowa-modal-md { max-width: 520px; }
+.gowa-modal-lg { max-width: 720px; }
+
+.gowa-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.875rem 1rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.gowa-modal-header h3 {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+}
+
+.gowa-modal-body {
+    padding: 1rem;
+    overflow-y: auto;
+}
+
+.gowa-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--border);
+}
+
+.gowa-qr-layout {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.gowa-qr-image img {
+    width: 100%;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: #fff;
+}
+
+.gowa-qr-placeholder {
+    width: 100%;
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+}
+
+.gowa-qr-help ol {
+    margin: 0.5rem 0;
+    padding-left: 1.25rem;
+    font-size: 0.8125rem;
+    color: var(--text-muted);
+}
+
+.gowa-pair-code {
+    text-align: center;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-elevated);
+}
+
+.gowa-pair-code-value {
+    display: block;
+    margin-top: 0.375rem;
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    font-family: ui-monospace, monospace;
+}
+
+.gowa-auth-compact-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.gowa-auth-compact-id {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.gowa-auth-compact-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 0.5rem;
+}
+
+.gowa-settings-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.gowa-settings-section {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.gowa-settings-section-head {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+    border: none;
+    background: var(--surface-hover);
+    color: var(--text);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+}
+
+.gowa-settings-section-body {
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.gowa-chevron {
+    transition: transform 0.15s;
+    color: var(--text-muted);
+}
+
+.gowa-chevron.open {
+    transform: rotate(90deg);
+}
+
+.gowa-check-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 0.5rem;
+}
+
+.gowa-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+    cursor: pointer;
+}
+
+.gowa-tag-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+}
+
+.gowa-tag {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-elevated);
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.gowa-tag.active {
+    border-color: var(--brand-500);
+    color: var(--brand-700);
+    background: rgba(0, 173, 216, 0.1);
+}
+
+html.dark .gowa-tag.active {
+    color: var(--brand-100);
+}
+
+.gowa-webhook-card {
+    padding: 0.875rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-elevated);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.gowa-account-list {
+    margin-top: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.gowa-account-item {
+    padding: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: 0.8125rem;
+}
+
+.gowa-keys-account-block {
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.gowa-keys-account-block:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.gowa-device-manager {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+@media (max-width: 640px) {
+    .gowa-qr-layout {
+        grid-template-columns: 1fr;
     }
+
+    .gowa-auth-compact-actions {
+        margin-left: 0;
+        width: 100%;
+    }
+}
+
+.gowa-table-clickable tbody tr {
+    cursor: pointer;
+}
+
+.gowa-table-clickable tbody tr:hover {
+    background: var(--surface-hover);
+}
+
+.gowa-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+
+.gowa-message-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-height: 520px;
+    overflow-y: auto;
+}
+
+.gowa-message-item {
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-elevated);
+}
+
+.gowa-message-item.out {
+    border-color: rgba(0, 150, 188, 0.35);
+}
+
+.gowa-message-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-bottom: 0.25rem;
+}
+
+.gowa-message-body {
+    font-size: 0.8125rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+/* Legacy modals live inside the backdrop overlay */
+.gowa-legacy-modal-backdrop > .ui.modal.gowa-legacy-modal,
+.gowa-legacy-modal-backdrop .ui.modal.gowa-legacy-modal {
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+    transform: none !important;
+    display: flex !important;
+    flex-direction: column;
+    width: min(560px, calc(100vw - 2rem)) !important;
+    max-height: calc(100vh - 2rem);
+    margin: auto;
+    padding: 0 !important;
+    background: var(--surface) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: calc(var(--radius) + 2px) !important;
+    box-shadow: 0 12px 40px rgba(15, 23, 42, 0.18);
+    overflow: hidden;
+    color: var(--text) !important;
+}
+
+.gowa-legacy-modal-backdrop .ui.modal.gowa-legacy-modal.large,
+.gowa-legacy-modal-backdrop .ui.large.modal.gowa-legacy-modal {
+    width: min(920px, calc(100vw - 2rem)) !important;
+}
+
+.gowa-legacy-modal-backdrop .ui.modal.gowa-legacy-modal > .header {
+    padding: 0.875rem 1rem !important;
+    font-size: 0.9375rem !important;
+    font-weight: 600 !important;
+    border-bottom: 1px solid var(--border) !important;
+    background: var(--surface) !important;
+    color: var(--text) !important;
+}
+
+.gowa-legacy-modal-backdrop .ui.modal.gowa-legacy-modal > .content {
+    padding: 1rem !important;
+    overflow-y: auto;
+    flex: 1;
+    background: var(--surface) !important;
+    color: var(--text) !important;
+}
+
+.gowa-legacy-modal-backdrop .ui.modal.gowa-legacy-modal > .actions {
+    display: flex !important;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem !important;
+    border-top: 1px solid var(--border) !important;
+    background: var(--surface) !important;
+}
+
+.gowa-legacy-modal-backdrop .ui.modal .close.icon {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    cursor: pointer;
+    opacity: 0.6;
+    z-index: 2;
+}
+
+.gowa-legacy-modal-backdrop .ui.form .field {
+    margin-bottom: 0.875rem !important;
+}
+
+.gowa-legacy-modal-backdrop .ui.form .field > label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-size: 0.8125rem !important;
+    font-weight: 500 !important;
+    color: var(--text-muted) !important;
+}
+
+.gowa-legacy-modal-backdrop .ui.form input:not([type]),
+.gowa-legacy-modal-backdrop .ui.form input[type="text"],
+.gowa-legacy-modal-backdrop .ui.form input[type="password"],
+.gowa-legacy-modal-backdrop .ui.form input[type="number"],
+.gowa-legacy-modal-backdrop .ui.form input[type="email"],
+.gowa-legacy-modal-backdrop .ui.form input[type="url"],
+.gowa-legacy-modal-backdrop .ui.form textarea,
+.gowa-legacy-modal-backdrop .ui.form select,
+.gowa-legacy-modal-backdrop .ui.input > input {
+    width: 100%;
+    padding: 0.5rem 0.625rem !important;
+    font-size: 0.8125rem !important;
+    border: 1px solid var(--border-strong) !important;
+    border-radius: var(--radius) !important;
+    background: var(--bg-elevated) !important;
+    color: var(--text) !important;
+}
+
+.gowa-legacy-modal-backdrop .ui.form textarea {
+    min-height: 88px;
+    resize: vertical;
+}
+
+.gowa-legacy-modal-backdrop .ui.button,
+.gowa-legacy-modal-backdrop .ui.approve.button,
+.gowa-legacy-modal-backdrop .ui.primary.button {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.4375rem 0.75rem !important;
+    font-size: 0.8125rem !important;
+    font-weight: 500 !important;
+    border-radius: var(--radius) !important;
+    border: 1px solid var(--border) !important;
+    background: var(--surface) !important;
+    color: var(--text) !important;
+    cursor: pointer;
+    box-shadow: none !important;
+}
+
+.gowa-legacy-modal-backdrop .ui.primary.button,
+.gowa-legacy-modal-backdrop .ui.approve.positive.button,
+.gowa-legacy-modal-backdrop .ui.positive.button {
+    background: var(--brand-600) !important;
+    border-color: var(--brand-600) !important;
+    color: #fff !important;
+}
+
+.gowa-legacy-modal-backdrop .ui.button.disabled,
+.gowa-legacy-modal-backdrop .ui.approve.button.disabled {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+.gowa-legacy-modal-backdrop .ui.checkbox label,
+.gowa-legacy-modal-backdrop .ui.toggle.checkbox label {
+    font-size: 0.8125rem !important;
+    color: var(--text) !important;
+}
+
+.gowa-legacy-modal-backdrop .ui.message,
+.gowa-legacy-modal-backdrop .ui.segment,
+.gowa-legacy-modal-backdrop .ui.placeholder.segment {
+    border: 1px solid var(--border) !important;
+    border-radius: var(--radius) !important;
+    background: var(--bg-elevated) !important;
+    color: var(--text) !important;
+    box-shadow: none !important;
+}
+
+.gowa-legacy-modal-backdrop .ui.table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+}
+
+.gowa-legacy-modal-backdrop .ui.table th,
+.gowa-legacy-modal-backdrop .ui.table td {
+    padding: 0.5rem 0.625rem;
+    border-bottom: 1px solid var(--border);
 }

@@ -1,5 +1,5 @@
 export default {
-    name: 'CreateGroup',
+    name: 'GroupCreate',
     data() {
         return {
             loading: false,

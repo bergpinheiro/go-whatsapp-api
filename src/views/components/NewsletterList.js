@@ -1,5 +1,5 @@
 export default {
-    name: 'ListNewsletter',
+    name: 'NewsletterList',
     data() {
         return {
             newsletters: []

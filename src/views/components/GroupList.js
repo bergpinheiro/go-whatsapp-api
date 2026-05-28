@@ -1,7 +1,8 @@
+import { formatDateTime } from '../layout/format.js';
 import GroupListParticipants from "./GroupListParticipants.js";
 
 export default {
-    name: 'ListGroup',
+    name: 'GroupList',
     components: { GroupListParticipants },
     props: ['connected'],
     data() {
@@ -96,7 +97,7 @@ export default {
         },
         formatDate: function (value) {
             if (!value) return ''
-            return moment(value).format('LLL');
+            return formatDateTime(value, 'short');
         },
         isAdmin(group) {
             // Check if current user is the owner
