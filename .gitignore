@@ -8,6 +8,7 @@ main.exe
 *.jpe
 src/pkged.go
 storages
+statics/
 .env
 bin
 .playwright-mcp
@@ -15,6 +16,11 @@ bin
 .factory
 .vscode/settings.json
 src/whatsapp
+src/whatsapp.exe
 .worktrees/
 src/gowa
+node_modules/
+package.json
+package-lock.json
+tmp-ui-*.js
 tools/lottie-converter/node_modules/
