@@ -9,8 +9,10 @@ import { createCanvas, Canvas } from '@napi-rs/canvas';
 import { DotLottie } from '@lottiefiles/dotlottie-web';
 import sharp from 'sharp';
 import AdmZip from 'adm-zip';
-import { Image as WebpImage } from 'node-webpmux';
+import webpmux from 'node-webpmux';
 import { readFileSync } from 'node:fs';
+
+const { Image: WebpImage } = webpmux;
 
 const globalAny = globalThis;
 if (!globalAny.HTMLCanvasElement) {

@@ -74,6 +74,8 @@ func getContactMutex(phone string) *sync.Mutex {
 // It only returns an error when all webhook deliveries fail. Partial failures are logged and suppressed so
 // successful targets still receive the event.
 func forwardPayloadToConfiguredWebhooks(ctx context.Context, payload map[string]any, eventName string) error {
+	enrichWebhookPayload(ctx, payload)
+
 	deviceID := deviceIDFromWebhookPayload(payload)
 	settings := resolveRuntimeDeviceSettings(ctx, deviceID)
 	targets := resolveDeviceWebhookTargets(settings)

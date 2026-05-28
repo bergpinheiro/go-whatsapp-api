@@ -194,8 +194,21 @@ func instanceIDFromContext(ctx context.Context) string {
 // settingsDeviceID resolves the registry device ID used for device_settings lookups.
 // Settings are stored under the instance alias (e.g. "berg"), not the WhatsApp JID.
 func settingsDeviceID(ctx context.Context, fallback string) string {
-	if id := instanceIDFromContext(ctx); id != "" {
-		return id
+	if inst, ok := DeviceFromContext(ctx); ok && inst != nil {
+		if id := strings.TrimSpace(inst.ID()); id != "" && !strings.Contains(id, "@") {
+			return id
+		}
+
+		jid := strings.TrimSpace(inst.JID())
+		if jid == "" && strings.Contains(inst.ID(), "@") {
+			jid = strings.TrimSpace(inst.ID())
+		}
+		if alias := registryAliasForJID(jid); alias != "" {
+			return alias
+		}
+		if id := strings.TrimSpace(inst.ID()); id != "" {
+			return id
+		}
 	}
 
 	fallback = strings.TrimSpace(fallback)
@@ -203,16 +216,31 @@ func settingsDeviceID(ctx context.Context, fallback string) string {
 		return ""
 	}
 
+	if alias := registryAliasForJID(fallback); alias != "" {
+		return alias
+	}
 	if dm := GetDeviceManager(); dm != nil {
-		if inst := dm.FindByJID(fallback); inst != nil {
-			return inst.ID()
-		}
 		if inst, ok := dm.GetDevice(fallback); ok && inst != nil {
 			return inst.ID()
 		}
 	}
 
 	return fallback
+}
+
+func registryAliasForJID(jid string) string {
+	jid = strings.TrimSpace(jid)
+	if jid == "" || !strings.Contains(jid, "@") {
+		return ""
+	}
+	if dm := GetDeviceManager(); dm != nil {
+		if inst := dm.FindByJID(jid); inst != nil {
+			if id := strings.TrimSpace(inst.ID()); id != "" && !strings.Contains(id, "@") {
+				return id
+			}
+		}
+	}
+	return ""
 }
 
 func hasWebhookTargets(ctx context.Context) bool {

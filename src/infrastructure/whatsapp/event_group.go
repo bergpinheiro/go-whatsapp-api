@@ -84,13 +84,13 @@ func handleJoinedGroup(ctx context.Context, evt *events.JoinedGroup, deviceID st
 	log.Infof("Joined group %s (reason: %s, type: %s)", evt.JID, evt.Reason, evt.Type)
 
 	if hasWebhookTargets(ctx) {
-		go func(e *events.JoinedGroup, c *whatsmeow.Client) {
-			webhookCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		go func(e *events.JoinedGroup, c *whatsmeow.Client, parent context.Context) {
+			webhookCtx, cancel := DetachedWebhookContext(parent)
 			defer cancel()
 			if err := forwardJoinedGroupToWebhook(webhookCtx, e, deviceID, c); err != nil {
 				logrus.Errorf("Failed to forward joined group event to webhook: %v", err)
 			}
-		}(evt, client)
+		}(evt, client, ctx)
 	}
 }
 

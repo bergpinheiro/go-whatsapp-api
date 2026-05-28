@@ -44,13 +44,13 @@ func handleCallOffer(ctx context.Context, evt *events.CallOffer, chatStorageRepo
 
 	// Forward call event to webhook if configured
 	if hasWebhookTargets(ctx) {
-		go func(e *events.CallOffer, c *whatsmeow.Client, rejected bool) {
-			webhookCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		go func(e *events.CallOffer, c *whatsmeow.Client, rejected bool, parent context.Context) {
+			webhookCtx, cancel := DetachedWebhookContext(parent)
 			defer cancel()
 			if err := forwardCallOfferToWebhook(webhookCtx, e, deviceID, c, rejected); err != nil {
 				logrus.Errorf("Failed to forward call event to webhook: %v", err)
 			}
-		}(evt, client, autoRejected)
+		}(evt, client, autoRejected, ctx)
 	}
 }
 

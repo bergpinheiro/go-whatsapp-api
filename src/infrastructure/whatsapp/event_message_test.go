@@ -7,8 +7,10 @@ import (
 
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/config"
 	"github.com/stretchr/testify/assert"
+	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waCommon"
 	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 )
@@ -40,6 +42,85 @@ func TestBuildEventPayloadIncludesIsFromMe(t *testing.T) {
 		t.Fatalf("expected is_from_me in payload")
 	} else if isFromMe, ok := value.(bool); !ok || !isFromMe {
 		t.Fatalf("expected is_from_me=true, got %v", value)
+	}
+	if value, ok := payload["message_source"]; !ok {
+		t.Fatalf("expected message_source in payload")
+	} else if value != MessageSourceWhatsApp {
+		t.Fatalf("expected message_source=%s, got %v", MessageSourceWhatsApp, value)
+	}
+}
+
+func TestBuildEventPayloadMessageSourceContact(t *testing.T) {
+	evt := &events.Message{
+		Info: types.MessageInfo{
+			MessageSource: types.MessageSource{
+				Chat:     types.NewJID("123", types.DefaultUserServer),
+				Sender:   types.NewJID("456", types.DefaultUserServer),
+				IsFromMe: false,
+			},
+			ID:        "MSG456",
+			Timestamp: time.Date(2026, time.February, 8, 10, 0, 0, 0, time.UTC),
+		},
+		Message: &waE2E.Message{
+			Conversation: protoString("hello"),
+		},
+	}
+
+	_, payload, err := buildEventPayload(context.Background(), nil, evt)
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if payload["message_source"] != MessageSourceContact {
+		t.Fatalf("expected message_source=%s, got %v", MessageSourceContact, payload["message_source"])
+	}
+}
+
+func TestForwardAPISentMessageToWebhookSetsAPISource(t *testing.T) {
+	originalSubmit := submitWebhookFnWithConfig
+	defer func() { submitWebhookFnWithConfig = originalSubmit }()
+
+	done := make(chan map[string]any, 1)
+	submitWebhookFnWithConfig = func(_ context.Context, payload map[string]any, _ string, _ webhookDeliveryConfig) error {
+		done <- payload
+		return nil
+	}
+
+	inst := NewDeviceInstance("berg", nil, nil)
+	ctx := ContextWithDevice(context.Background(), inst)
+	SetDeviceSettingsProvider(&webhookSettingsTestProvider{})
+	defer SetDeviceSettingsProvider(nil)
+
+	clientJID := types.NewJID("5511999999999", types.DefaultUserServer)
+	client := &whatsmeow.Client{
+		Store: &store.Device{
+			ID: &clientJID,
+		},
+	}
+
+	recipient := types.NewJID("558591203123", types.DefaultUserServer)
+	msg := &waE2E.Message{Conversation: protoString("via api")}
+	err := ForwardAPISentMessageToWebhook(ctx, client, "API-MSG-1", recipient, msg, time.Date(2026, time.May, 27, 20, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("ForwardAPISentMessageToWebhook() error = %v", err)
+	}
+
+	select {
+	case payload := <-done:
+		if payload["session_id"] != "berg" {
+			t.Fatalf("expected session_id=berg, got %v", payload["session_id"])
+		}
+		inner, ok := payload["payload"].(map[string]any)
+		if !ok {
+			t.Fatalf("expected payload map, got %T", payload["payload"])
+		}
+		if inner["message_source"] != MessageSourceAPI {
+			t.Fatalf("expected message_source=%s, got %v", MessageSourceAPI, inner["message_source"])
+		}
+		if inner["is_from_me"] != true {
+			t.Fatalf("expected is_from_me=true, got %v", inner["is_from_me"])
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for webhook payload")
 	}
 }
 
@@ -417,5 +498,169 @@ func TestBuildEventPayloadContactsArrayIncludesPhoneNumbers(t *testing.T) {
 	}
 	if contacts[1].PhoneNumber != "+62 813 9876 5432" {
 		t.Fatalf("expected second phone number, got %q", contacts[1].PhoneNumber)
+	}
+}
+
+func TestBuildEventPayloadPollCreation(t *testing.T) {
+	question := "Best framework?"
+	opt := "Go"
+	evt := &events.Message{
+		Info: types.MessageInfo{
+			MessageSource: types.MessageSource{
+				Chat:     types.NewJID("123", types.DefaultUserServer),
+				Sender:   types.NewJID("456", types.DefaultUserServer),
+				IsFromMe: false,
+			},
+			ID:        "POLL1",
+			Timestamp: time.Date(2026, time.May, 28, 10, 0, 0, 0, time.UTC),
+		},
+		Message: &waE2E.Message{
+			PollCreationMessage: &waE2E.PollCreationMessage{
+				Name: &question,
+				Options: []*waE2E.PollCreationMessage_Option{
+					{OptionName: &opt},
+				},
+			},
+		},
+	}
+
+	_, payload, err := buildEventPayload(context.Background(), nil, evt)
+	if err != nil {
+		t.Fatalf("buildEventPayload() error = %v", err)
+	}
+	if payload["body"] != question {
+		t.Fatalf("body = %v, want %q", payload["body"], question)
+	}
+	poll, ok := payload["poll"].(map[string]any)
+	if !ok {
+		t.Fatalf("poll payload missing, got %#v", payload["poll"])
+	}
+	if poll["question"] != question {
+		t.Fatalf("poll.question = %v", poll["question"])
+	}
+	if got := LookupPollOptions("POLL1"); len(got) != 1 || got[0] != opt {
+		t.Fatalf("LookupPollOptions(POLL1) = %#v, want [%q]", got, opt)
+	}
+}
+
+func TestBuildEventPayloadButtonResponse(t *testing.T) {
+	text := "Confirm"
+	id := "confirm_btn"
+	evt := &events.Message{
+		Info: types.MessageInfo{
+			MessageSource: types.MessageSource{
+				Chat:     types.NewJID("123", types.DefaultUserServer),
+				Sender:   types.NewJID("456", types.DefaultUserServer),
+				IsFromMe: false,
+			},
+			ID:        "BTN1",
+			Timestamp: time.Date(2026, time.May, 28, 10, 0, 0, 0, time.UTC),
+		},
+		Message: &waE2E.Message{
+			ButtonsResponseMessage: &waE2E.ButtonsResponseMessage{
+				SelectedButtonID: &id,
+				Response:         &waE2E.ButtonsResponseMessage_SelectedDisplayText{SelectedDisplayText: text},
+			},
+		},
+	}
+
+	_, payload, err := buildEventPayload(context.Background(), nil, evt)
+	if err != nil {
+		t.Fatalf("buildEventPayload() error = %v", err)
+	}
+	if payload["body"] != text {
+		t.Fatalf("body = %v, want %q", payload["body"], text)
+	}
+	button, ok := payload["button_response"].(map[string]any)
+	if !ok {
+		t.Fatalf("button_response missing")
+	}
+	if button["selected_button_id"] != id {
+		t.Fatalf("selected_button_id = %v", button["selected_button_id"])
+	}
+}
+
+func TestBuildEventPayloadListResponse(t *testing.T) {
+	title := "Products"
+	rowID := "prod_42"
+	evt := &events.Message{
+		Info: types.MessageInfo{
+			MessageSource: types.MessageSource{
+				Chat:     types.NewJID("123", types.DefaultUserServer),
+				Sender:   types.NewJID("456", types.DefaultUserServer),
+				IsFromMe: false,
+			},
+			ID:        "LIST1",
+			Timestamp: time.Date(2026, time.May, 28, 10, 0, 0, 0, time.UTC),
+		},
+		Message: &waE2E.Message{
+			ListResponseMessage: &waE2E.ListResponseMessage{
+				Title: &title,
+				SingleSelectReply: &waE2E.ListResponseMessage_SingleSelectReply{
+					SelectedRowID: &rowID,
+				},
+			},
+		},
+	}
+
+	_, payload, err := buildEventPayload(context.Background(), nil, evt)
+	if err != nil {
+		t.Fatalf("buildEventPayload() error = %v", err)
+	}
+	if payload["body"] != title {
+		t.Fatalf("body = %v, want %q", payload["body"], title)
+	}
+	list, ok := payload["list_response"].(map[string]any)
+	if !ok {
+		t.Fatalf("list_response missing")
+	}
+	if list["selected_row_id"] != rowID {
+		t.Fatalf("selected_row_id = %v", list["selected_row_id"])
+	}
+}
+
+func TestBuildEventPayloadPollVoteMetadata(t *testing.T) {
+	pollID := "POLL-ORIG"
+	chatJID := "123@s.whatsapp.net"
+	fromMe := true
+	RegisterPollOptions(pollID, []string{"Opcao A", "Opcao B"})
+
+	evt := &events.Message{
+		Info: types.MessageInfo{
+			MessageSource: types.MessageSource{
+				Chat:     types.NewJID("123", types.DefaultUserServer),
+				Sender:   types.NewJID("456", types.DefaultUserServer),
+				IsFromMe: false,
+			},
+			ID:        "VOTE1",
+			Timestamp: time.Date(2026, time.May, 28, 10, 0, 0, 0, time.UTC),
+		},
+		Message: &waE2E.Message{
+			PollUpdateMessage: &waE2E.PollUpdateMessage{
+				PollCreationMessageKey: &waCommon.MessageKey{
+					ID:        &pollID,
+					RemoteJID: &chatJID,
+					FromMe:    &fromMe,
+				},
+			},
+		},
+	}
+
+	_, payload, err := buildEventPayload(context.Background(), nil, evt)
+	if err != nil {
+		t.Fatalf("buildEventPayload() error = %v", err)
+	}
+	vote, ok := payload["poll_vote"].(map[string]any)
+	if !ok {
+		t.Fatalf("poll_vote missing")
+	}
+	if vote["poll_message_id"] != pollID {
+		t.Fatalf("poll_message_id = %v", vote["poll_message_id"])
+	}
+	if vote["poll_chat_id"] != chatJID {
+		t.Fatalf("poll_chat_id = %v", vote["poll_chat_id"])
+	}
+	if vote["poll_from_me"] != true {
+		t.Fatalf("poll_from_me = %v", vote["poll_from_me"])
 	}
 }

@@ -50,6 +50,37 @@ func TestDeviceManagerFindByJID(t *testing.T) {
 	}
 }
 
+func TestSettingsDeviceID_ResolvesLegacyJIDInstanceToAlias(t *testing.T) {
+	dm := NewDeviceManager(nil, nil, nil)
+	bergInst := NewDeviceInstance("berg", nil, nil)
+	bergInst.mu.Lock()
+	bergInst.jid = "5511953523741@s.whatsapp.net"
+	bergInst.mu.Unlock()
+	dm.AddDevice(bergInst)
+
+	globalStateMu.Lock()
+	prevDM := deviceManager
+	deviceManager = dm
+	globalStateMu.Unlock()
+	defer func() {
+		globalStateMu.Lock()
+		deviceManager = prevDM
+		globalStateMu.Unlock()
+	}()
+
+	// InitWaCLI registers handlers against an instance whose ID is the WhatsApp JID.
+	legacyInst := NewDeviceInstance("5511953523741@s.whatsapp.net", nil, nil)
+	legacyInst.mu.Lock()
+	legacyInst.jid = "5511953523741@s.whatsapp.net"
+	legacyInst.mu.Unlock()
+
+	ctx := ContextWithDevice(context.Background(), legacyInst)
+	got := settingsDeviceID(ctx, "5511953523741@s.whatsapp.net")
+	if got != "berg" {
+		t.Fatalf("settingsDeviceID() = %q, want berg", got)
+	}
+}
+
 func TestHasWebhookTargets_UsesInstanceIDNotJID(t *testing.T) {
 	inst := NewDeviceInstance("berg", nil, nil)
 	inst.mu.Lock()

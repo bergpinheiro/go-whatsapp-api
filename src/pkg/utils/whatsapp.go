@@ -183,6 +183,13 @@ func ExtractMessageTextFromProto(msg *waE2E.Message) string {
 		return doc.GetCaption()
 	}
 
+	// Poll creation question
+	if poll := msg.GetPollCreationMessage(); poll != nil {
+		if question := poll.GetName(); question != "" {
+			return question
+		}
+	}
+
 	// Check for buttons response message
 	if buttonsResponse := msg.GetButtonsResponseMessage(); buttonsResponse != nil {
 		return buttonsResponse.GetSelectedDisplayText()
@@ -743,6 +750,10 @@ func BuildEventMessage(evt *events.Message) (message EvtMessage) {
 	if ci := ExtractContextInfo(msg); ci != nil {
 		message.RepliedId = ci.GetStanzaID()
 		message.QuotedMessage = ExtractMessageTextFromProto(ci.GetQuotedMessage())
+	}
+
+	if message.Text == "" {
+		message.Text = ExtractMessageTextFromProto(msg)
 	}
 
 	return message

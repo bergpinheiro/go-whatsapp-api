@@ -76,6 +76,50 @@ func TestHandleMessageReactionStoresReactionAndForwardsWebhook(t *testing.T) {
 	}
 }
 
+func TestHandleWebhookForwardSkipsAPISentEcho(t *testing.T) {
+	originalSubmitWithConfig := submitWebhookFnWithConfig
+	originalProvider := globalDeviceSettingsProvider
+	originalLog := log
+	defer func() {
+		submitWebhookFnWithConfig = originalSubmitWithConfig
+		SetDeviceSettingsProvider(originalProvider)
+		log = originalLog
+	}()
+
+	log = waLog.Noop
+	SetDeviceSettingsProvider(&webhookSettingsTestProvider{})
+	submitCalled := make(chan struct{}, 1)
+	submitWebhookFnWithConfig = func(_ context.Context, _ map[string]any, _ string, _ webhookDeliveryConfig) error {
+		submitCalled <- struct{}{}
+		return nil
+	}
+
+	markMessageSentViaAPI("echo-msg-1")
+
+	evt := &events.Message{
+		Info: types.MessageInfo{
+			MessageSource: types.MessageSource{
+				Chat:     types.NewJID("628123456789", types.DefaultUserServer),
+				Sender:   types.NewJID("628999999999", types.DefaultUserServer),
+				IsFromMe: true,
+			},
+			ID:        "echo-msg-1",
+			Timestamp: time.Date(2026, time.May, 27, 20, 0, 0, 0, time.UTC),
+		},
+		Message: &waE2E.Message{
+			Conversation: protoString("already forwarded"),
+		},
+	}
+
+	handleWebhookForward(context.Background(), evt, nil)
+
+	select {
+	case <-submitCalled:
+		t.Fatal("expected webhook to be skipped for API-sent echo")
+	case <-time.After(200 * time.Millisecond):
+	}
+}
+
 type messageHandlerRepoSpy struct {
 	domainChatStorage.IChatStorageRepository
 	mu                  sync.Mutex

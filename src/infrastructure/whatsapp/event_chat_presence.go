@@ -26,13 +26,13 @@ func handleChatPresence(ctx context.Context, evt *events.ChatPresence, deviceID 
 
 	// Forward chat presence event to webhook if configured
 	if hasWebhookTargets(ctx) {
-		go func(e *events.ChatPresence, c *whatsmeow.Client) {
-			webhookCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		go func(e *events.ChatPresence, c *whatsmeow.Client, parent context.Context) {
+			webhookCtx, cancel := DetachedWebhookContext(parent)
 			defer cancel()
 			if err := forwardChatPresenceToWebhook(webhookCtx, e, deviceID, c); err != nil {
 				logrus.Errorf("Failed to forward chat_presence event to webhook: %v", err)
 			}
-		}(evt, client)
+		}(evt, client, ctx)
 	}
 }
 

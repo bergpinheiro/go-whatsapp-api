@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/config"
 	domainChatStorage "github.com/aldinokemal/go-whatsapp-web-multidevice/domains/chatstorage"
@@ -100,13 +99,13 @@ func handleDeleteForMe(ctx context.Context, evt *events.DeleteForMe, chatStorage
 
 	// Send webhook notification for delete event
 	if hasWebhookTargets(ctx) {
-		go func(c *whatsmeow.Client) {
-			webhookCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		go func(c *whatsmeow.Client, parent context.Context) {
+			webhookCtx, cancel := DetachedWebhookContext(parent)
 			defer cancel()
 			if err := forwardDeleteToWebhook(webhookCtx, evt, message, deviceID, c); err != nil {
 				log.Errorf("Failed to forward delete event to webhook: %v", err)
 			}
-		}(client)
+		}(client, ctx)
 	}
 }
 
@@ -235,13 +234,13 @@ func handleReceipt(ctx context.Context, evt *events.Receipt, deviceID string, cl
 	// Forward receipt (ack) event to webhook if configured
 	// Note: Receipt events are not rate limited as they are critical for message delivery status
 	if hasWebhookTargets(ctx) && sendReceipt {
-		go func(e *events.Receipt, c *whatsmeow.Client) {
-			webhookCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		go func(e *events.Receipt, c *whatsmeow.Client, parent context.Context) {
+			webhookCtx, cancel := DetachedWebhookContext(parent)
 			defer cancel()
 			if err := forwardReceiptToWebhook(webhookCtx, e, deviceID, c); err != nil {
 				logrus.Errorf("Failed to forward ack event to webhook: %v", err)
 			}
-		}(evt, client)
+		}(evt, client, ctx)
 	}
 }
 
@@ -261,13 +260,13 @@ func handleAppState(ctx context.Context, evt *events.AppState, deviceID string, 
 	log.Debugf("App state event: %+v / %+v", evt.Index, evt.SyncActionValue)
 
 	if hasWebhookTargets(ctx) && isLabelAppState(evt) {
-		go func(e *events.AppState, c *whatsmeow.Client) {
-			webhookCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		go func(e *events.AppState, c *whatsmeow.Client, parent context.Context) {
+			webhookCtx, cancel := DetachedWebhookContext(parent)
 			defer cancel()
 			if err := forwardLabelAppStateToWebhook(webhookCtx, e, deviceID, c); err != nil {
 				logrus.Errorf("Failed to forward label appstate event to webhook: %v", err)
 			}
-		}(evt, client)
+		}(evt, client, ctx)
 	}
 }
 
@@ -296,12 +295,12 @@ func handleGroupInfo(ctx context.Context, evt *events.GroupInfo, deviceID string
 
 	// Forward group info event to webhook if configured
 	if hasWebhookTargets(ctx) {
-		go func(e *events.GroupInfo, c *whatsmeow.Client) {
-			webhookCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		go func(e *events.GroupInfo, c *whatsmeow.Client, parent context.Context) {
+			webhookCtx, cancel := DetachedWebhookContext(parent)
 			defer cancel()
 			if err := forwardGroupInfoToWebhook(webhookCtx, e, deviceID, c); err != nil {
 				logrus.Errorf("Failed to forward group info event to webhook: %v", err)
 			}
-		}(evt, client)
+		}(evt, client, ctx)
 	}
 }

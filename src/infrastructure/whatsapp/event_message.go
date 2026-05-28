@@ -28,6 +28,13 @@ const (
 	EventTypeMessageEdited   = "message.edited"
 )
 
+// Message source values describe how a message entered the session.
+const (
+	MessageSourceContact  = "contact"  // received from another user
+	MessageSourceWhatsApp = "whatsapp" // sent from the WhatsApp mobile/desktop app
+	MessageSourceAPI      = "api"      // sent via REST/MCP API
+)
+
 // WebhookEvent is the top-level structure for webhook payloads
 type WebhookEvent struct {
 	Event    string         `json:"event"`
@@ -46,6 +53,52 @@ func forwardMessageToWebhook(ctx context.Context, client *whatsmeow.Client, evt 
 	webhookEvent, err := createWebhookEvent(ctx, client, evt)
 	if err != nil {
 		return err
+	}
+
+	return deliverWebhookEvent(ctx, webhookEvent)
+}
+
+// ForwardAPISentMessageToWebhook forwards a message that was sent through the REST/MCP API.
+func ForwardAPISentMessageToWebhook(ctx context.Context, client *whatsmeow.Client, messageID string, recipient types.JID, msg *waE2E.Message, timestamp time.Time) error {
+	if client == nil || msg == nil || messageID == "" {
+		return nil
+	}
+	if !hasWebhookTargets(ctx) {
+		return nil
+	}
+
+	markMessageSentViaAPI(messageID)
+
+	var sender types.JID
+	if client.Store != nil && client.Store.ID != nil {
+		sender = client.Store.ID.ToNonAD()
+	}
+
+	evt := &events.Message{
+		Info: types.MessageInfo{
+			MessageSource: types.MessageSource{
+				Chat:     recipient.ToNonAD(),
+				Sender:   sender,
+				IsFromMe: true,
+			},
+			ID:        messageID,
+			Timestamp: timestamp,
+		},
+		Message: msg,
+	}
+
+	webhookEvent, err := createWebhookEvent(ctx, client, evt)
+	if err != nil {
+		return err
+	}
+	webhookEvent.Payload["message_source"] = MessageSourceAPI
+
+	return deliverWebhookEvent(ctx, webhookEvent)
+}
+
+func deliverWebhookEvent(ctx context.Context, webhookEvent *WebhookEvent) error {
+	if webhookEvent == nil {
+		return nil
 	}
 
 	payload := map[string]any{
@@ -98,6 +151,7 @@ func buildEventPayload(ctx context.Context, client *whatsmeow.Client, evt *event
 	payload["id"] = evt.Info.ID
 	payload["timestamp"] = evt.Info.Timestamp.Format(time.RFC3339)
 	payload["is_from_me"] = evt.Info.IsFromMe
+	applyMessageSourceToPayload(payload, evt.Info.ID, evt.Info.IsFromMe)
 
 	// Build from/from_lid fields
 	buildFromFields(ctx, client, evt, payload)
@@ -174,6 +228,20 @@ func buildEventPayload(ctx context.Context, client *whatsmeow.Client, evt *event
 	return EventTypeMessage, payload, nil
 }
 
+func applyMessageSourceToPayload(payload map[string]any, messageID string, isFromMe bool) {
+	payload["message_source"] = resolveMessageSource(messageID, isFromMe)
+}
+
+func resolveMessageSource(messageID string, isFromMe bool) string {
+	if !isFromMe {
+		return MessageSourceContact
+	}
+	if wasMessageSentViaAPI(messageID) {
+		return MessageSourceAPI
+	}
+	return MessageSourceWhatsApp
+}
+
 func buildFromFields(ctx context.Context, client *whatsmeow.Client, evt *events.Message, payload map[string]any) {
 	chatJID := evt.Info.Chat.ToNonAD()
 	if chatJID.Server == "lid" {
@@ -225,6 +293,8 @@ func buildMessageBody(ctx context.Context, client *whatsmeow.Client, evt *events
 		msg := utils.UnwrapMessage(evt.Message)
 		if caption := utils.ExtractMediaCaption(msg); caption != "" {
 			payload["body"] = caption
+		} else if text := utils.ExtractMessageTextFromProto(msg); text != "" {
+			payload["body"] = text
 		}
 	}
 
@@ -256,7 +326,7 @@ func buildOptionalFields(ctx context.Context, client *whatsmeow.Client, evt *eve
 		return err
 	}
 
-	buildOtherMessageTypes(msg, payload)
+	buildOtherMessageTypes(ctx, client, evt, msg, payload)
 
 	return nil
 }
@@ -375,7 +445,33 @@ func buildWebhookMediaPayload(extracted utils.ExtractedMedia) map[string]any {
 	})
 }
 
-func buildOtherMessageTypes(msg *waE2E.Message, payload map[string]any) {
+func buildOtherMessageTypes(ctx context.Context, client *whatsmeow.Client, evt *events.Message, msg *waE2E.Message, payload map[string]any) {
+	if optionNames := utils.ExtractPollOptionNames(msg); len(optionNames) > 0 {
+		RegisterPollOptions(evt.Info.ID, optionNames)
+	}
+	if poll := utils.BuildPollWebhookPayload(msg); poll != nil {
+		payload["poll"] = poll
+	}
+
+	var pollOptionNames []string
+	if pollUpdate := msg.GetPollUpdateMessage(); pollUpdate != nil {
+		if key := pollUpdate.GetPollCreationMessageKey(); key != nil {
+			pollOptionNames = LookupPollOptions(key.GetID())
+		}
+	}
+	if pollVote := utils.BuildPollVoteWebhookPayload(ctx, client, evt, msg, pollOptionNames); pollVote != nil {
+		payload["poll_vote"] = pollVote
+	}
+	if buttonResponse := utils.BuildButtonResponseWebhookPayload(msg); buttonResponse != nil {
+		payload["button_response"] = buttonResponse
+	}
+	if listResponse := utils.BuildListResponseWebhookPayload(msg); listResponse != nil {
+		payload["list_response"] = listResponse
+	}
+	if templateResponse := utils.BuildTemplateButtonResponseWebhookPayload(msg); templateResponse != nil {
+		payload["template_button_response"] = templateResponse
+	}
+
 	if contactMessage := msg.GetContactMessage(); contactMessage != nil {
 		payload["contact"] = buildWebhookContactPayload(contactMessage)
 	}
