@@ -5,6 +5,8 @@ info:
   description: |
     This API is used for sending WhatsApp messages via REST.
 
+    Interactive API documentation is available at `/docs` (Swagger UI).
+
     Authentication:
     - Protected routes require the `X-API-Key` header.
     - Key types: `global` (`gowa_glb_...`), `account` (`gowa_acc_...`), `session` (`gowa_ses_...`).
@@ -29,7 +31,7 @@ tags:
   - name: user
     description: Getting information
   - name: send
-    description: Send Message (Text/Image/File/Video).
+    description: Send messages (text, media, polls, interactive messages, presence).
   - name: message
     description: Message manipulation (revoke/react/update).
   - name: chat
@@ -1911,7 +1913,7 @@ paths:
       operationId: sendPoll
       tags:
         - send
-      summary: Send Poll / Vote
+      summary: Send Poll
       parameters:
         - $ref: '#/components/parameters/DeviceIdHeader'
       requestBody:
@@ -1948,6 +1950,303 @@ paths:
                 - question
                 - options
                 - max_answer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendResponse'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBadRequest'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInternalServer'
+  /send/poll-vote:
+    post:
+      operationId: sendPollVote
+      tags:
+        - send
+      summary: Vote in a poll
+      description: |
+        Submit a vote for an existing poll message. Use the poll message ID returned when the poll was created.
+        Option values must match the original poll option text exactly.
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  description: Chat where the poll was sent, including the `@s.whatsapp.net` suffix.
+                  example: '6289685024421@s.whatsapp.net'
+                poll_message_id:
+                  type: string
+                  description: ID of the original poll creation message.
+                  example: '3EB084165193F2546A5C02'
+                options:
+                  type: array
+                  description: Selected poll option names (must match the original poll options).
+                  items:
+                    type: string
+                  example: ['Opcao A']
+                poll_from_me:
+                  type: boolean
+                  description: Whether the poll was sent by the connected device. Defaults to true when omitted.
+                  example: true
+                poll_sender:
+                  type: string
+                  description: Poll creator JID or phone when voting in a poll sent by someone else.
+                  example: '6289685024421@s.whatsapp.net'
+                duration:
+                  type: integer
+                  example: 3600
+                  description: Disappearing message duration in seconds (optional)
+              required:
+                - phone
+                - poll_message_id
+                - options
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendResponse'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBadRequest'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInternalServer'
+  /send/ptv:
+    post:
+      operationId: sendPtv
+      tags:
+        - send
+      summary: Send picture-in-picture video note (PTV)
+      description: Send a round video note. Provide either an uploaded `video` file or a `video_url`.
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdHeader'
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  example: '6289685028129@s.whatsapp.net'
+                  description: Phone number with country code
+                caption:
+                  type: string
+                  example: Video note caption
+                  description: Optional caption
+                video:
+                  type: string
+                  format: binary
+                  description: Video file for the PTV message
+                video_url:
+                  type: string
+                  example: https://example.com/sample.mp4
+                  description: Video URL to download and send
+                duration:
+                  type: integer
+                  example: 3600
+                  description: Disappearing message duration in seconds (optional)
+                is_forwarded:
+                  type: boolean
+                  example: false
+                  description: Whether this is a forwarded message
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendResponse'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBadRequest'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInternalServer'
+  /send/buttons:
+    post:
+      operationId: sendButtons
+      tags:
+        - send
+      summary: Send interactive buttons message
+      description: |
+        Send a message with up to 3 reply buttons. Requires a WhatsApp Business API compatible account;
+        personal accounts may receive HTTP 405 from WhatsApp.
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  example: '6289685024051@s.whatsapp.net'
+                  description: Phone number with country code
+                text:
+                  type: string
+                  example: Choose an option
+                  description: Main message body
+                footer:
+                  type: string
+                  example: Powered by API
+                  description: Optional footer text
+                header:
+                  type: string
+                  example: Menu
+                  description: Optional header text
+                buttons:
+                  type: array
+                  description: Reply buttons (1 to 3 items, unique IDs)
+                  maxItems: 3
+                  minItems: 1
+                  items:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        example: btn_yes
+                      text:
+                        type: string
+                        example: Yes
+                    required:
+                      - id
+                      - text
+                duration:
+                  type: integer
+                  example: 3600
+                  description: Disappearing message duration in seconds (optional)
+              required:
+                - phone
+                - text
+                - buttons
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendResponse'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBadRequest'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInternalServer'
+  /send/list:
+    post:
+      operationId: sendList
+      tags:
+        - send
+      summary: Send interactive list message
+      description: |
+        Send a list picker message with sections and rows (maximum 10 rows total).
+        Requires a WhatsApp Business API compatible account; personal accounts may receive HTTP 405 from WhatsApp.
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  example: '6289685024051@s.whatsapp.net'
+                  description: Phone number with country code
+                title:
+                  type: string
+                  example: Menu
+                  description: List title
+                description:
+                  type: string
+                  example: Select an item
+                  description: Optional list description
+                footer:
+                  type: string
+                  example: Powered by API
+                  description: Optional footer text
+                button_text:
+                  type: string
+                  example: View options
+                  description: Label for the list open button
+                sections:
+                  type: array
+                  description: List sections containing selectable rows
+                  items:
+                    type: object
+                    properties:
+                      title:
+                        type: string
+                        example: Main dishes
+                      rows:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              example: item_1
+                            title:
+                              type: string
+                              example: Pizza
+                            description:
+                              type: string
+                              example: Margherita
+                          required:
+                            - id
+                            - title
+                    required:
+                      - rows
+                duration:
+                  type: integer
+                  example: 3600
+                  description: Disappearing message duration in seconds (optional)
+              required:
+                - phone
+                - title
+                - button_text
+                - sections
       responses:
         '200':
           description: OK

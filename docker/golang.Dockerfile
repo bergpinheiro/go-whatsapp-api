@@ -11,6 +11,7 @@ RUN go mod download
 
 # Copy source and build
 COPY ./src .
+COPY ./docs/openapi.yaml ./docs/openapi.yaml
 RUN go build -ldflags="-w -s" -o /app/whatsapp
 
 ############################

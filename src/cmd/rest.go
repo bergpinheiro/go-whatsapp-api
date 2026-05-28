@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/config"
+	"github.com/aldinokemal/go-whatsapp-web-multidevice/docs"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/infrastructure/whatsapp"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/ui/rest"
 	"github.com/aldinokemal/go-whatsapp-web-multidevice/ui/rest/helpers"
@@ -71,6 +72,11 @@ func restServer(_ *cobra.Command, _ []string) {
 	}))
 
 	dm := whatsapp.GetDeviceManager()
+
+	rest.InitRestDocs(app, docs.OpenAPISpec)
+	if config.AppBasePath != "" {
+		rest.InitRestDocs(app.Group(config.AppBasePath), docs.OpenAPISpec)
+	}
 
 	rest.InitRestMedia(app)
 	if config.AppBasePath != "" {
