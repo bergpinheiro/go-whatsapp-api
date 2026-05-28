@@ -1,10 +1,38 @@
 package rest
 
 import (
+	"fmt"
+	"strings"
+
 	"github.com/gofiber/fiber/v2"
 )
 
-const swaggerUIHTML = `<!DOCTYPE html>
+func InitRestDocs(app fiber.Router, openAPISpec []byte, basePath string) {
+	if len(openAPISpec) == 0 {
+		return
+	}
+
+	spec := openAPISpec
+	specURL := strings.TrimRight(basePath, "/") + "/docs/openapi.yaml"
+	if specURL == "/docs/openapi.yaml" {
+		specURL = "/docs/openapi.yaml"
+	}
+
+	app.Get("/docs/openapi.yaml", func(c *fiber.Ctx) error {
+		c.Set("Content-Type", "application/yaml; charset=utf-8")
+		c.Set("Cache-Control", "no-cache")
+		return c.Send(spec)
+	})
+
+	app.Get("/docs", func(c *fiber.Ctx) error {
+		c.Set("Content-Type", "text/html; charset=utf-8")
+		c.Set("Cache-Control", "no-cache")
+		return c.SendString(buildSwaggerUIHTML(specURL))
+	})
+}
+
+func buildSwaggerUIHTML(specURL string) string {
+	return fmt.Sprintf(`<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -24,7 +52,7 @@ const swaggerUIHTML = `<!DOCTYPE html>
   <script>
     window.onload = function () {
       window.ui = SwaggerUIBundle({
-        url: "openapi.yaml",
+        url: %q,
         dom_id: "#swagger-ui",
         deepLinking: true,
         presets: [
@@ -32,29 +60,16 @@ const swaggerUIHTML = `<!DOCTYPE html>
           SwaggerUIStandalonePreset
         ],
         layout: "StandaloneLayout",
-        persistAuthorization: true
+        persistAuthorization: true,
+        onComplete: function () {
+          const storedKey = localStorage.getItem("gowa_api_key") || "";
+          if (storedKey && window.ui && window.ui.preauthorizeApiKey) {
+            window.ui.preauthorizeApiKey("apiKeyAuth", storedKey);
+          }
+        }
       });
     };
   </script>
 </body>
-</html>`
-
-func InitRestDocs(app fiber.Router, openAPISpec []byte) {
-	if len(openAPISpec) == 0 {
-		return
-	}
-
-	spec := openAPISpec
-
-	app.Get("/docs/openapi.yaml", func(c *fiber.Ctx) error {
-		c.Set("Content-Type", "application/yaml; charset=utf-8")
-		c.Set("Cache-Control", "no-cache")
-		return c.Send(spec)
-	})
-
-	app.Get("/docs", func(c *fiber.Ctx) error {
-		c.Set("Content-Type", "text/html; charset=utf-8")
-		c.Set("Cache-Control", "no-cache")
-		return c.SendString(swaggerUIHTML)
-	})
+</html>`, specURL)
 }

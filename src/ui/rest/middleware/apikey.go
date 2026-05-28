@@ -9,13 +9,24 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
+func extractAPIKey(c *fiber.Ctx) string {
+	if key := strings.TrimSpace(c.Get(domainAuth.APIKeyHeader)); key != "" {
+		return key
+	}
+	// Browser WebSocket API cannot set custom headers; allow query param for /ws upgrades.
+	if key := strings.TrimSpace(c.Query("api_key")); key != "" {
+		return key
+	}
+	return ""
+}
+
 func ApiKeyAuth(authService domainAuth.IAuthUsecase) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		if !config.AppRequireAuth || isPublicPath(c.Path()) {
 			return c.Next()
 		}
 
-		apiKey := strings.TrimSpace(c.Get(domainAuth.APIKeyHeader))
+		apiKey := extractAPIKey(c)
 		if apiKey == "" {
 			return c.Status(fiber.StatusUnauthorized).JSON(utils.ResponseData{
 				Status:  fiber.StatusUnauthorized,
@@ -34,6 +45,9 @@ func ApiKeyAuth(authService domainAuth.IAuthUsecase) fiber.Handler {
 		}
 
 		c.SetUserContext(domainAuth.WithAuthContext(c.UserContext(), authCtx))
+		if strings.TrimSpace(c.Get(domainAuth.APIKeyHeader)) == "" {
+			c.Request().Header.Set(domainAuth.APIKeyHeader, apiKey)
+		}
 		return c.Next()
 	}
 }
@@ -57,7 +71,12 @@ func isPublicPath(path string) bool {
 		}
 		if strings.HasPrefix(path, base+"/statics/") ||
 			strings.HasPrefix(path, base+"/components/") ||
-			strings.HasPrefix(path, base+"/assets/") {
+			strings.HasPrefix(path, base+"/assets/") ||
+			strings.HasPrefix(path, base+"/layout/") ||
+			strings.HasPrefix(path, base+"/pages/") ||
+			strings.HasPrefix(path, base+"/docs") ||
+			path == base+"/app.js" ||
+			path == base+"/router.js" {
 			return true
 		}
 		if path == base+"/chatwoot/webhook" || strings.HasPrefix(path, base+"/chatwoot/webhook/") {
@@ -71,7 +90,12 @@ func isPublicPath(path string) bool {
 
 	if strings.HasPrefix(path, "/statics/") ||
 		strings.HasPrefix(path, "/components/") ||
-		strings.HasPrefix(path, "/assets/") {
+		strings.HasPrefix(path, "/assets/") ||
+		strings.HasPrefix(path, "/layout/") ||
+		strings.HasPrefix(path, "/pages/") ||
+		strings.HasPrefix(path, "/docs") ||
+		path == "/app.js" ||
+		path == "/router.js" {
 		return true
 	}
 	if path == "/chatwoot/webhook" || strings.HasPrefix(path, "/chatwoot/webhook/") {

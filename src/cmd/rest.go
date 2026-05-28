@@ -60,6 +60,28 @@ func restServer(_ *cobra.Command, _ []string) {
 		PathPrefix: "views/assets",
 		Browse:     true,
 	}))
+	app.Use(config.AppBasePath+"/layout", filesystem.New(filesystem.Config{
+		Root:       http.FS(EmbedViews),
+		PathPrefix: "views/layout",
+		Browse:     true,
+	}))
+	app.Use(config.AppBasePath+"/pages", filesystem.New(filesystem.Config{
+		Root:       http.FS(EmbedViews),
+		PathPrefix: "views/pages",
+		Browse:     true,
+	}))
+	registerEmbeddedJS := func(router fiber.Router, route string, file string) {
+		router.Get(route, func(c *fiber.Ctx) error {
+			data, err := EmbedViews.ReadFile(file)
+			if err != nil {
+				return c.SendStatus(fiber.StatusNotFound)
+			}
+			c.Set(fiber.HeaderContentType, "application/javascript; charset=utf-8")
+			return c.Send(data)
+		})
+	}
+	registerEmbeddedJS(app, config.AppBasePath+"/app.js", "views/app.js")
+	registerEmbeddedJS(app, config.AppBasePath+"/router.js", "views/router.js")
 
 	app.Use(middleware.Recovery())
 	app.Use(middleware.RequestTimeout(middleware.DefaultRequestTimeout))
@@ -73,9 +95,9 @@ func restServer(_ *cobra.Command, _ []string) {
 
 	dm := whatsapp.GetDeviceManager()
 
-	rest.InitRestDocs(app, docs.OpenAPISpec)
+	rest.InitRestDocs(app, docs.OpenAPISpec, config.AppBasePath)
 	if config.AppBasePath != "" {
-		rest.InitRestDocs(app.Group(config.AppBasePath), docs.OpenAPISpec)
+		rest.InitRestDocs(app.Group(config.AppBasePath), docs.OpenAPISpec, config.AppBasePath)
 	}
 
 	rest.InitRestMedia(app)

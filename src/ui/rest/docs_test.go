@@ -12,7 +12,7 @@ import (
 func TestInitRestDocs(t *testing.T) {
 	app := fiber.New()
 	spec := []byte("openapi: 3.0.0\ninfo:\n  title: Test\n  version: 1.0.0\npaths: {}\n")
-	InitRestDocs(app, spec)
+	InitRestDocs(app, spec, "")
 
 	t.Run("openapi yaml", func(t *testing.T) {
 		req := httptest.NewRequest("GET", "/docs/openapi.yaml", nil)
@@ -54,6 +54,9 @@ func TestInitRestDocs(t *testing.T) {
 		}
 		if len(body) == 0 || !strings.Contains(string(body), "swagger-ui") {
 			t.Fatalf("expected swagger UI html")
+		}
+		if !strings.Contains(string(body), "/docs/openapi.yaml") {
+			t.Fatalf("expected absolute openapi spec url")
 		}
 	})
 }
