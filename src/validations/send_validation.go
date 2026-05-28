@@ -518,3 +518,143 @@ func ValidateSendChatPresence(ctx context.Context, request domainSend.ChatPresen
 
 	return nil
 }
+
+func ValidateSendPollVote(ctx context.Context, request domainSend.PollVoteRequest) error {
+	if len(request.Options) == 0 {
+		return pkgError.ValidationError("options: cannot be blank.")
+	}
+
+	err := validation.ValidateStructWithContext(ctx, &request,
+		validation.Field(&request.Phone, validation.Required),
+		validation.Field(&request.PollMessageID, validation.Required),
+		validation.Field(&request.Options, validation.Each(validation.Required)),
+	)
+	if err != nil {
+		return pkgError.ValidationError(err.Error())
+	}
+
+	if err := validatePhoneNumber(request.Phone); err != nil {
+		return err
+	}
+
+	if request.PollSender != "" {
+		if err := validatePhoneNumber(request.PollSender); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func ValidateSendPtv(ctx context.Context, request domainSend.PtvRequest) error {
+	err := validation.ValidateStructWithContext(ctx, &request,
+		validation.Field(&request.Phone, validation.Required),
+	)
+	if err != nil {
+		return pkgError.ValidationError(err.Error())
+	}
+
+	if err := validatePhoneNumber(request.Phone); err != nil {
+		return err
+	}
+
+	if err := validateDuration(request.Duration); err != nil {
+		return err
+	}
+
+	hasVideo := request.Video != nil
+	hasURL := request.VideoURL != nil && strings.TrimSpace(*request.VideoURL) != ""
+	if hasVideo == hasURL {
+		return pkgError.ValidationError("either video or video_url must be provided")
+	}
+
+	return nil
+}
+
+func ValidateSendButtons(ctx context.Context, request domainSend.ButtonsRequest) error {
+	if len(request.Buttons) == 0 {
+		return pkgError.ValidationError("buttons: cannot be blank.")
+	}
+
+	err := validation.ValidateStructWithContext(ctx, &request,
+		validation.Field(&request.Phone, validation.Required),
+		validation.Field(&request.Text, validation.Required),
+		validation.Field(&request.Buttons, validation.Length(1, 3)),
+	)
+	if err != nil {
+		return pkgError.ValidationError(err.Error())
+	}
+
+	if err := validatePhoneNumber(request.Phone); err != nil {
+		return err
+	}
+
+	if err := validateDuration(request.Duration); err != nil {
+		return err
+	}
+
+	seenIDs := make(map[string]bool)
+	for _, button := range request.Buttons {
+		if strings.TrimSpace(button.ID) == "" {
+			return pkgError.ValidationError("buttons.id: cannot be blank.")
+		}
+		if strings.TrimSpace(button.Text) == "" {
+			return pkgError.ValidationError("buttons.text: cannot be blank.")
+		}
+		if seenIDs[button.ID] {
+			return pkgError.ValidationError("buttons.id should be unique")
+		}
+		seenIDs[button.ID] = true
+	}
+
+	return nil
+}
+
+func ValidateSendList(ctx context.Context, request domainSend.ListRequest) error {
+	if len(request.Sections) == 0 {
+		return pkgError.ValidationError("sections: cannot be blank.")
+	}
+
+	err := validation.ValidateStructWithContext(ctx, &request,
+		validation.Field(&request.Phone, validation.Required),
+		validation.Field(&request.Title, validation.Required),
+		validation.Field(&request.ButtonText, validation.Required),
+	)
+	if err != nil {
+		return pkgError.ValidationError(err.Error())
+	}
+
+	if err := validatePhoneNumber(request.Phone); err != nil {
+		return err
+	}
+
+	if err := validateDuration(request.Duration); err != nil {
+		return err
+	}
+
+	totalRows := 0
+	seenIDs := make(map[string]bool)
+	for _, section := range request.Sections {
+		if len(section.Rows) == 0 {
+			return pkgError.ValidationError("sections.rows: cannot be blank.")
+		}
+		for _, row := range section.Rows {
+			if strings.TrimSpace(row.ID) == "" {
+				return pkgError.ValidationError("sections.rows.id: cannot be blank.")
+			}
+			if strings.TrimSpace(row.Title) == "" {
+				return pkgError.ValidationError("sections.rows.title: cannot be blank.")
+			}
+			if seenIDs[row.ID] {
+				return pkgError.ValidationError("sections.rows.id should be unique")
+			}
+			seenIDs[row.ID] = true
+			totalRows++
+		}
+	}
+	if totalRows > 10 {
+		return pkgError.ValidationError("sections: maximum 10 rows allowed")
+	}
+
+	return nil
+}

@@ -14,6 +14,7 @@ type IMediaSender interface {
 	SendImage(ctx context.Context, request ImageRequest) (response GenericResponse, err error)
 	SendFile(ctx context.Context, request FileRequest) (response GenericResponse, err error)
 	SendVideo(ctx context.Context, request VideoRequest) (response GenericResponse, err error)
+	SendPtv(ctx context.Context, request PtvRequest) (response GenericResponse, err error)
 	SendAudio(ctx context.Context, request AudioRequest) (response GenericResponse, err error)
 	SendSticker(ctx context.Context, request StickerRequest) (response GenericResponse, err error)
 }
@@ -24,6 +25,9 @@ type IInteractionSender interface {
 	SendLink(ctx context.Context, request LinkRequest) (response GenericResponse, err error)
 	SendLocation(ctx context.Context, request LocationRequest) (response GenericResponse, err error)
 	SendPoll(ctx context.Context, request PollRequest) (response GenericResponse, err error)
+	SendPollVote(ctx context.Context, request PollVoteRequest) (response GenericResponse, err error)
+	SendButtons(ctx context.Context, request ButtonsRequest) (response GenericResponse, err error)
+	SendList(ctx context.Context, request ListRequest) (response GenericResponse, err error)
 }
 
 // IPresenceSender handles presence-related operations

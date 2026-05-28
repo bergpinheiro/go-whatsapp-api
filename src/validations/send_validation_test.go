@@ -1122,3 +1122,120 @@ func TestValidateSendAudio_WithDuration(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateSendPollVote(t *testing.T) {
+	fromMe := true
+	tests := []struct {
+		name string
+		req  domainSend.PollVoteRequest
+		err  any
+	}{
+		{
+			name: "should success",
+			req: domainSend.PollVoteRequest{
+				BaseRequest:   domainSend.BaseRequest{Phone: "558591203123"},
+				PollMessageID: "ABC123",
+				Options:       []string{"yes"},
+				PollFromMe:    &fromMe,
+			},
+			err: nil,
+		},
+		{
+			name: "should error without poll_message_id",
+			req: domainSend.PollVoteRequest{
+				BaseRequest: domainSend.BaseRequest{Phone: "558591203123"},
+				Options:     []string{"yes"},
+			},
+			err: pkgError.ValidationError("poll_message_id: cannot be blank."),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidateSendPollVote(context.Background(), tt.req)
+			assert.Equal(t, tt.err, err)
+		})
+	}
+}
+
+func TestValidateSendButtons(t *testing.T) {
+	tests := []struct {
+		name string
+		req  domainSend.ButtonsRequest
+		err  any
+	}{
+		{
+			name: "should success",
+			req: domainSend.ButtonsRequest{
+				BaseRequest: domainSend.BaseRequest{Phone: "558591203123"},
+				Text:        "Choose",
+				Buttons: []domainSend.ButtonItem{
+					{ID: "1", Text: "A"},
+				},
+			},
+			err: nil,
+		},
+		{
+			name: "should error with more than 3 buttons",
+			req: domainSend.ButtonsRequest{
+				BaseRequest: domainSend.BaseRequest{Phone: "558591203123"},
+				Text:        "Choose",
+				Buttons: []domainSend.ButtonItem{
+					{ID: "1", Text: "A"},
+					{ID: "2", Text: "B"},
+					{ID: "3", Text: "C"},
+					{ID: "4", Text: "D"},
+				},
+			},
+			err: pkgError.ValidationError("buttons: the length must be between 1 and 3."),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidateSendButtons(context.Background(), tt.req)
+			assert.Equal(t, tt.err, err)
+		})
+	}
+}
+
+func TestValidateSendList(t *testing.T) {
+	tests := []struct {
+		name string
+		req  domainSend.ListRequest
+		err  any
+	}{
+		{
+			name: "should success",
+			req: domainSend.ListRequest{
+				BaseRequest: domainSend.BaseRequest{Phone: "558591203123"},
+				Title:       "Menu",
+				ButtonText:  "Open",
+				Sections: []domainSend.ListSectionItem{
+					{
+						Title: "Main",
+						Rows: []domainSend.ListRowItem{
+							{ID: "1", Title: "Option 1"},
+						},
+					},
+				},
+			},
+			err: nil,
+		},
+		{
+			name: "should error without button_text",
+			req: domainSend.ListRequest{
+				BaseRequest: domainSend.BaseRequest{Phone: "558591203123"},
+				Title:       "Menu",
+				Sections: []domainSend.ListSectionItem{
+					{Title: "Main", Rows: []domainSend.ListRowItem{{ID: "1", Title: "Option 1"}}},
+				},
+			},
+			err: pkgError.ValidationError("button_text: cannot be blank."),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidateSendList(context.Background(), tt.req)
+			assert.Equal(t, tt.err, err)
+		})
+	}
+}

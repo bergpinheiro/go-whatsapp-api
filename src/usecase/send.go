@@ -84,6 +84,14 @@ func (service serviceSend) wrapSendMessage(ctx context.Context, client *whatsmeo
 		}
 	}()
 
+	go func() {
+		webhookCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		defer cancel()
+		if err := whatsapp.ForwardAPISentMessageToWebhook(webhookCtx, client, ts.ID, recipient, msg, ts.Timestamp); err != nil {
+			logrus.WithError(err).Warn("Failed to forward API sent message to webhook")
+		}
+	}()
+
 	return ts, nil
 }
 
@@ -1388,6 +1396,420 @@ func (service serviceSend) SendPoll(ctx context.Context, request domainSend.Poll
 	response.MessageID = ts.ID
 	response.Status = fmt.Sprintf("Send poll success %s (server timestamp: %s)", request.BaseRequest.Phone, ts.Timestamp.String())
 	return response, nil
+}
+
+func (service serviceSend) SendPollVote(ctx context.Context, request domainSend.PollVoteRequest) (response domainSend.GenericResponse, err error) {
+	err = validations.ValidateSendPollVote(ctx, request)
+	if err != nil {
+		return response, err
+	}
+
+	client := whatsapp.ClientFromContext(ctx)
+	if client == nil {
+		return response, pkgError.ErrWaCLI
+	}
+
+	dataWaRecipient, err := utils.ValidateJidWithLogin(client, request.BaseRequest.Phone)
+	if err != nil {
+		return response, err
+	}
+
+	if err = service.prepareOutgoingSend(ctx, client, request.BaseRequest); err != nil {
+		return response, err
+	}
+
+	pollInfo, err := service.resolvePollMessageInfo(ctx, client, request, dataWaRecipient)
+	if err != nil {
+		return response, err
+	}
+
+	recipient := pollInfo.Chat
+	if recipient.IsEmpty() {
+		recipient = dataWaRecipient
+	}
+
+	msg, err := client.BuildPollVote(ctx, pollInfo, request.Options)
+	if err != nil {
+		return response, pkgError.InternalServerError(fmt.Sprintf("failed to build poll vote: %v", err))
+	}
+
+	ts, err := service.wrapSendMessage(ctx, client, recipient, msg, "🗳️ Poll vote")
+	if err != nil {
+		return response, err
+	}
+
+	response.MessageID = ts.ID
+	response.Status = fmt.Sprintf("Send poll vote success %s (server timestamp: %s)", request.BaseRequest.Phone, ts.Timestamp.String())
+	return response, nil
+}
+
+func (service serviceSend) resolvePollMessageInfo(ctx context.Context, client *whatsmeow.Client, request domainSend.PollVoteRequest, chat types.JID) (*types.MessageInfo, error) {
+	_ = ctx
+
+	if stored, err := service.chatStorageRepo.GetMessageByID(request.PollMessageID); err != nil {
+		return nil, pkgError.InternalServerError(fmt.Sprintf("failed to lookup poll message: %v", err))
+	} else if stored != nil {
+		chatJID, parseErr := types.ParseJID(stored.ChatJID)
+		if parseErr != nil {
+			return nil, pkgError.ValidationError(fmt.Sprintf("invalid stored chat_jid: %v", parseErr))
+		}
+		senderJID, parseErr := types.ParseJID(stored.Sender)
+		if parseErr != nil {
+			return nil, pkgError.ValidationError(fmt.Sprintf("invalid stored sender: %v", parseErr))
+		}
+		return &types.MessageInfo{
+			MessageSource: types.MessageSource{
+				Chat:     chatJID,
+				Sender:   senderJID,
+				IsFromMe: stored.IsFromMe,
+				IsGroup:  chatJID.Server == types.GroupServer,
+			},
+			ID: types.MessageID(request.PollMessageID),
+		}, nil
+	}
+
+	info := &types.MessageInfo{
+		MessageSource: types.MessageSource{
+			Chat:     chat,
+			IsGroup:  chat.Server == types.GroupServer,
+			IsFromMe: request.PollFromMe == nil || *request.PollFromMe,
+		},
+		ID: types.MessageID(request.PollMessageID),
+	}
+
+	if info.IsFromMe {
+		if client.Store.ID == nil {
+			return nil, pkgError.ErrWaCLI
+		}
+		info.Sender = client.Store.ID.ToNonAD()
+		return info, nil
+	}
+
+	senderInput := strings.TrimSpace(request.PollSender)
+	if senderInput == "" {
+		if info.IsGroup {
+			return nil, pkgError.ValidationError("poll_sender is required for group polls not sent by you")
+		}
+		info.Sender = chat
+		return info, nil
+	}
+
+	senderJID, err := utils.ValidateJidWithLogin(client, senderInput)
+	if err != nil {
+		return nil, err
+	}
+	info.Sender = senderJID
+	return info, nil
+}
+
+func (service serviceSend) SendPtv(ctx context.Context, request domainSend.PtvRequest) (response domainSend.GenericResponse, err error) {
+	err = validations.ValidateSendPtv(ctx, request)
+	if err != nil {
+		return response, err
+	}
+
+	client := whatsapp.ClientFromContext(ctx)
+	if client == nil {
+		return response, pkgError.ErrWaCLI
+	}
+
+	dataWaRecipient, err := utils.ValidateJidWithLogin(client, request.BaseRequest.Phone)
+	if err != nil {
+		return response, err
+	}
+
+	if err = service.prepareOutgoingSend(ctx, client, request.BaseRequest); err != nil {
+		return response, err
+	}
+
+	var (
+		videoPath    string
+		thumbnailPath string
+		deletedItems []string
+	)
+
+	defer func() {
+		if len(deletedItems) > 0 {
+			go utils.RemoveFile(1, deletedItems...)
+		}
+	}()
+
+	generateUUID := fiberUtils.UUIDv4()
+	var oriVideoPath string
+
+	if request.VideoURL != nil && *request.VideoURL != "" {
+		videoBytes, fileName, errDownload := utils.DownloadVideoFromURL(*request.VideoURL)
+		if errDownload != nil {
+			return response, pkgError.InternalServerError(fmt.Sprintf("failed to download video from URL %v", errDownload))
+		}
+		oriVideoPath = fmt.Sprintf("%s/%s", config.PathSendItems, generateUUID+fileName)
+		if errWrite := os.WriteFile(oriVideoPath, videoBytes, 0644); errWrite != nil {
+			return response, pkgError.InternalServerError(fmt.Sprintf("failed to store downloaded video in server %v", errWrite))
+		}
+	} else if request.Video != nil {
+		oriVideoPath = fmt.Sprintf("%s/%s", config.PathSendItems, generateUUID+request.Video.Filename)
+		if err = fasthttp.SaveMultipartFile(request.Video, oriVideoPath); err != nil {
+			return response, pkgError.InternalServerError(fmt.Sprintf("failed to store video in server %v", err))
+		}
+	} else {
+		return response, pkgError.ValidationError("either video or video_url must be provided")
+	}
+	deletedItems = append(deletedItems, oriVideoPath)
+
+	if _, err = exec.LookPath("ffmpeg"); err != nil {
+		return response, pkgError.InternalServerError("ffmpeg not installed")
+	}
+
+	ptvPath := fmt.Sprintf("%s/%s", config.PathSendItems, generateUUID+"-ptv.mp4")
+	cmdPtv := exec.Command("ffmpeg", "-y", "-i", oriVideoPath,
+		"-vf", "scale=480:480:force_original_aspect_ratio=increase,crop=480:480",
+		"-c:v", "libx264",
+		"-preset", "fast",
+		"-c:a", "aac",
+		"-b:a", "128k",
+		"-movflags", "+faststart",
+		"-t", "60",
+		ptvPath)
+	if output, err := cmdPtv.CombinedOutput(); err != nil {
+		logrus.Errorf("ffmpeg PTV conversion failed: %v, output: %s", err, string(output))
+		return response, pkgError.InternalServerError(fmt.Sprintf("failed to prepare video note: %v", err))
+	}
+	videoPath = ptvPath
+	deletedItems = append(deletedItems, ptvPath)
+
+	thumbnailPath = fmt.Sprintf("%s/%s", config.PathSendItems, generateUUID+".png")
+	cmdThumbnail := exec.Command("ffmpeg", "-i", videoPath, "-ss", "00:00:01.000", "-vframes", "1", thumbnailPath)
+	if err = cmdThumbnail.Run(); err != nil {
+		return response, pkgError.InternalServerError(fmt.Sprintf("failed to create thumbnail %v", err))
+	}
+	deletedItems = append(deletedItems, thumbnailPath)
+
+	dataWaVideo, err := os.ReadFile(videoPath)
+	if err != nil {
+		return response, err
+	}
+	uploaded, err := service.uploadMedia(ctx, client, whatsmeow.MediaVideo, dataWaVideo, dataWaRecipient)
+	if err != nil {
+		return response, pkgError.InternalServerError(fmt.Sprintf("Failed to upload file: %v", err))
+	}
+	dataWaThumbnail, err := os.ReadFile(thumbnailPath)
+	if err != nil {
+		return response, err
+	}
+
+	seconds := getVideoDuration(videoPath)
+	const ptvSize uint32 = 480
+	msg := &waE2E.Message{PtvMessage: &waE2E.VideoMessage{
+		URL:           proto.String(uploaded.URL),
+		Mimetype:      proto.String(http.DetectContentType(dataWaVideo)),
+		Caption:       proto.String(request.Caption),
+		FileLength:    proto.Uint64(uploaded.FileLength),
+		FileSHA256:    uploaded.FileSHA256,
+		FileEncSHA256: uploaded.FileEncSHA256,
+		MediaKey:      uploaded.MediaKey,
+		DirectPath:    proto.String(uploaded.DirectPath),
+		JPEGThumbnail: dataWaThumbnail,
+		Seconds:       proto.Uint32(seconds),
+		Height:        proto.Uint32(ptvSize),
+		Width:         proto.Uint32(ptvSize),
+	}}
+
+	if request.BaseRequest.IsForwarded {
+		msg.PtvMessage.ContextInfo = &waE2E.ContextInfo{
+			IsForwarded:     proto.Bool(true),
+			ForwardingScore: proto.Uint32(100),
+		}
+	}
+	if request.BaseRequest.Duration != nil && *request.BaseRequest.Duration > 0 {
+		if msg.PtvMessage.ContextInfo == nil {
+			msg.PtvMessage.ContextInfo = &waE2E.ContextInfo{}
+		}
+		msg.PtvMessage.ContextInfo.Expiration = proto.Uint32(uint32(*request.BaseRequest.Duration))
+	}
+
+	caption := "🎬 Video note"
+	if request.Caption != "" {
+		caption = "🎬 " + request.Caption
+	}
+	ts, err := service.wrapSendMessage(ctx, client, dataWaRecipient, msg, caption)
+	if err != nil {
+		return response, err
+	}
+
+	response.MessageID = ts.ID
+	response.Status = fmt.Sprintf("Video note sent to %s (server timestamp: %s)", request.BaseRequest.Phone, ts.Timestamp.String())
+	return response, nil
+}
+
+func (service serviceSend) SendButtons(ctx context.Context, request domainSend.ButtonsRequest) (response domainSend.GenericResponse, err error) {
+	err = validations.ValidateSendButtons(ctx, request)
+	if err != nil {
+		return response, err
+	}
+
+	client := whatsapp.ClientFromContext(ctx)
+	if client == nil {
+		return response, pkgError.ErrWaCLI
+	}
+
+	dataWaRecipient, err := utils.ValidateJidWithLogin(client, request.BaseRequest.Phone)
+	if err != nil {
+		return response, err
+	}
+
+	if err = service.prepareOutgoingSend(ctx, client, request.BaseRequest); err != nil {
+		return response, err
+	}
+
+	buttons := make([]*waE2E.ButtonsMessage_Button, 0, len(request.Buttons))
+	for _, item := range request.Buttons {
+		buttons = append(buttons, &waE2E.ButtonsMessage_Button{
+			ButtonID: proto.String(item.ID),
+			ButtonText: &waE2E.ButtonsMessage_Button_ButtonText{
+				DisplayText: proto.String(item.Text),
+			},
+			Type: waE2E.ButtonsMessage_Button_RESPONSE.Enum(),
+		})
+	}
+
+	headerType := waE2E.ButtonsMessage_EMPTY.Enum()
+	buttonsMsg := &waE2E.ButtonsMessage{
+		ContentText: proto.String(request.Text),
+		FooterText:  proto.String(request.Footer),
+		Buttons:     buttons,
+		HeaderType:  headerType,
+		ContextInfo: &waE2E.ContextInfo{},
+	}
+	if strings.TrimSpace(request.Header) != "" {
+		buttonsMsg.Header = &waE2E.ButtonsMessage_Text{Text: request.Header}
+		buttonsMsg.HeaderType = waE2E.ButtonsMessage_TEXT.Enum()
+	}
+
+	msg := &waE2E.Message{ButtonsMessage: buttonsMsg}
+	service.applyOutgoingContext(msg, request.BaseRequest, dataWaRecipient)
+
+	ts, err := service.wrapSendMessage(ctx, client, dataWaRecipient, msg, "🔘 "+request.Text)
+	if err != nil {
+		return response, err
+	}
+
+	response.MessageID = ts.ID
+	response.Status = fmt.Sprintf("Buttons sent to %s (server timestamp: %s)", request.BaseRequest.Phone, ts.Timestamp.String())
+	return response, nil
+}
+
+func (service serviceSend) SendList(ctx context.Context, request domainSend.ListRequest) (response domainSend.GenericResponse, err error) {
+	err = validations.ValidateSendList(ctx, request)
+	if err != nil {
+		return response, err
+	}
+
+	client := whatsapp.ClientFromContext(ctx)
+	if client == nil {
+		return response, pkgError.ErrWaCLI
+	}
+
+	dataWaRecipient, err := utils.ValidateJidWithLogin(client, request.BaseRequest.Phone)
+	if err != nil {
+		return response, err
+	}
+
+	if err = service.prepareOutgoingSend(ctx, client, request.BaseRequest); err != nil {
+		return response, err
+	}
+
+	sections := make([]*waE2E.ListMessage_Section, 0, len(request.Sections))
+	for _, section := range request.Sections {
+		rows := make([]*waE2E.ListMessage_Row, 0, len(section.Rows))
+		for _, row := range section.Rows {
+			rows = append(rows, &waE2E.ListMessage_Row{
+				RowID:       proto.String(row.ID),
+				Title:       proto.String(row.Title),
+				Description: proto.String(row.Description),
+			})
+		}
+		sections = append(sections, &waE2E.ListMessage_Section{
+			Title: proto.String(section.Title),
+			Rows:  rows,
+		})
+	}
+
+	msg := &waE2E.Message{ListMessage: &waE2E.ListMessage{
+		Title:       proto.String(request.Title),
+		Description: proto.String(request.Description),
+		FooterText:  proto.String(request.Footer),
+		ButtonText:  proto.String(request.ButtonText),
+		ListType:    waE2E.ListMessage_SINGLE_SELECT.Enum(),
+		Sections:    sections,
+		ContextInfo: &waE2E.ContextInfo{},
+	}}
+	service.applyOutgoingContext(msg, request.BaseRequest, dataWaRecipient)
+
+	ts, err := service.wrapSendMessage(ctx, client, dataWaRecipient, msg, "📋 "+request.Title)
+	if err != nil {
+		return response, err
+	}
+
+	response.MessageID = ts.ID
+	response.Status = fmt.Sprintf("List sent to %s (server timestamp: %s)", request.BaseRequest.Phone, ts.Timestamp.String())
+	return response, nil
+}
+
+func (service serviceSend) applyOutgoingContext(msg *waE2E.Message, base domainSend.BaseRequest, recipient types.JID) {
+	if msg == nil {
+		return
+	}
+
+	var ctxInfo *waE2E.ContextInfo
+	switch {
+	case msg.ButtonsMessage != nil:
+		ctxInfo = msg.ButtonsMessage.ContextInfo
+	case msg.ListMessage != nil:
+		ctxInfo = msg.ListMessage.ContextInfo
+	default:
+		return
+	}
+	if ctxInfo == nil {
+		ctxInfo = &waE2E.ContextInfo{}
+	}
+
+	if base.IsForwarded {
+		ctxInfo.IsForwarded = proto.Bool(true)
+		ctxInfo.ForwardingScore = proto.Uint32(100)
+	}
+	if base.Duration != nil && *base.Duration > 0 {
+		ctxInfo.Expiration = proto.Uint32(uint32(*base.Duration))
+	} else {
+		ctxInfo.Expiration = proto.Uint32(service.getDefaultEphemeralExpiration(recipient.String()))
+	}
+
+	switch {
+	case msg.ButtonsMessage != nil:
+		msg.ButtonsMessage.ContextInfo = ctxInfo
+	case msg.ListMessage != nil:
+		msg.ListMessage.ContextInfo = ctxInfo
+	}
+}
+
+func getVideoDuration(videoPath string) uint32 {
+	output, err := runFFProbe(
+		"-hide_banner",
+		"-show_entries", "format=duration",
+		"-of", "default=noprint_wrappers=1:nokey=1",
+		videoPath,
+	)
+	if err != nil {
+		logrus.Warnf("Failed to get video duration: %v", err)
+		return 0
+	}
+
+	durationStr := strings.TrimSpace(string(output))
+	duration, err := strconv.ParseFloat(durationStr, 64)
+	if err != nil {
+		logrus.Warnf("Failed to parse video duration '%s': %v", durationStr, err)
+		return 0
+	}
+	return uint32(duration)
 }
 
 func (service serviceSend) SendPresence(ctx context.Context, request domainSend.PresenceRequest) (response domainSend.GenericResponse, err error) {
